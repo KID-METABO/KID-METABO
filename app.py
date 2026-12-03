@@ -486,34 +486,144 @@ elif page == "📊 Calculations & Results":
         data=json.dumps(case_data(), ensure_ascii=False, indent=2),
         file_name="KID_METABO_DEMO_001_case.json", mime="application/json", use_container_width=True)
 
-# ---------------- AI ASSISTANT ----------------
-elif page == "🤖 AI Assistant":
-    st.title("🤖 AI Assistant")
-    st.write("The assistant receives the complete structured synthetic case, including all prefilled questionnaire answers.")
-    audience = st.radio("Explanation style", ["Parent / caregiver explanation","Clinician-oriented summary"], horizontal=True)
-    question = st.text_area("What would you like the AI Assistant to explain?",
-        value="Summarise the reported lifestyle and family context, identify missing information, and list neutral questions a clinician may wish to clarify.")
-    st.caption(f"Context prepared: {TOTAL_RESPONSES} questionnaire responses + registration + measurements.")
-    if st.button("Generate explanation", use_container_width=True):
-        try:
-            from google import genai
-            client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-            model = st.secrets.get("GEMINI_MODEL", "gemini-2.5-flash")
-            style = ("Use simple, supportive, non-stigmatising language for a parent."
-                     if audience.startswith("Parent") else
-                     "Use concise clinical-support language. Separate reported facts, missing data and questions for clinician review.")
-            prompt = f""" You are an educational explanation assistant in a pediatric research-development prototype. {style} You are being given a FICTIONAL SYNTHETIC DEMONSTRATION CASE, not a real patient. STRICT RULES: - Never provide a provisional or definitive diagnosis. - Do not calculate or invent pediatric BMI-for-age z-scores. - Do not classify weight status from BMI alone or apply adult BMI cut-offs. - Do not interpret blood pressure without validated pediatric standards. - Do not prescribe medicines, supplements, restrictive diets or calorie targets. - Do not invent missing patient information or infer a disease from questionnaire answers. - You may summarize reported patterns, note missing information, and suggest neutral topics for clinician review. - State that a qualified clinician must independently assess any real child. - Do not include identifying personal information. STRUCTURED CASE DATA: {json.dumps(case_data(), ensure_ascii=False, default=str)} USER REQUEST: {question} """
-            with st.spinner("Preparing explanation from the complete case..."):
-                response = client.models.generate_content(model=model, contents=prompt)
-            st.markdown("### AI-generated explanation")
-            st.write(response.text or "The AI service returned an empty response.")
-            st.caption("Educational explanation only. Not a diagnosis or treatment plan.")
-        except KeyError:
-            st.error("Gemini is not connected. Add GEMINI_API_KEY in Streamlit app Secrets.")
-        except Exception as exc:
-            st.error("The AI service could not respond. Check the API key, model name and connection.")
-            st.caption(str(exc))
+"- Consider family, school and social circumstances.",
+            "",
+            "LIMITATIONS",
+            "This is an automatically assembled factual summary, "
+            "not an AI-generated clinical assessment.",
+            "It does not diagnose, classify risk or prescribe treatment.",
+            "A qualified clinician must independently assess any real child."
+        ])
 
+        return "\n".join(lines)
+
+    def ask_gemini(prompt):
+        from google import genai
+
+        api_key = st.secrets.get("GEMINI_API_KEY")
+        if not api_key:
+            raise RuntimeError("Gemini API key is missing.")
+
+        model = st.secrets.get(
+            "GEMINI_MODEL",
+            "gemini-3.5-flash-lite"
+        )
+
+        client = genai.Client(api_key=api_key)
+
+        response = client.models.generate_content(
+            model=model,
+            contents=prompt
+        )
+
+        if not response.text:
+            raise RuntimeError("Gemini returned an empty response.")
+
+        return response.text
+
+    def ask_groq(prompt):
+        from groq import Groq
+
+        api_key = st.secrets.get("GROQ_API_KEY")
+        if not api_key:
+            raise RuntimeError("Groq API key is missing.")
+
+        model = st.secrets.get(
+            "GROQ_MODEL",
+            "llama-3.3-70b-versatile"
+        )
+
+        client = Groq(api_key=api_key)
+
+        response = client.chat.completions.create(
+            model=model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a safe educational assistant. "
+                        "Follow every clinical safety restriction "
+                        "in the user's prompt."
+                    )
+                },
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            temperature=0.2,
+            max_tokens=1800
+        )
+
+        result = response.choices[0].message.content
+
+        if not result:
+            raise RuntimeError("Groq returned an empty response.")
+
+        return result
+
+    if st.button("Generate explanation", use_container_width=True):
+
+        prompt = build_ai_prompt()
+
+        answer = None
+        provider = None
+        errors = []
+
+        # LAYER 1: GEMINI
+        with st.spinner("Trying primary AI: Gemini..."):
+            for attempt in range(2):
+                try:
+                    answer = ask_gemini(prompt)
+                    provider = "Gemini"
+                    break
+                except Exception as exc:
+                    errors.append(
+                        f"Gemini attempt {attempt + 1}: {str(exc)}"
+                    )
+                    if attempt == 0:
+                        time.sleep(1.5)
+
+        # LAYER 2: GROQ
+        if answer is None:
+            with st.spinner("Gemini unavailable. Switching to Groq..."):
+                try:
+                    answer = ask_groq(prompt)
+                    provider = "Groq backup"
+                except Exception as exc:
+                    errors.append(f"Groq: {str(exc)}")
+
+        # LAYER 3: LOCAL FALLBACK
+        if answer is None:
+            answer = local_clinical_summary()
+            provider = "Local fallback"
+
+        st.markdown("### Explanation")
+
+        if provider == "Gemini":
+            st.success("Response generated using Gemini.")
+        elif provider == "Groq backup":
+            st.info("Gemini was unavailable. Groq generated the response.")
+        else:
+            st.warning(
+                "External AI services were unavailable. "
+                "A local structured summary is displayed."
+            )
+
+        st.markdown(answer)
+
+        st.caption(
+            f"Response source: {provider} | "
+            f"Generated: {datetime.now():%Y-%m-%d %H:%M}"
+        )
+
+        st.caption(
+            "Educational support only. Not a diagnosis or treatment plan."
+        )
+        if errors:
+            with st.expander("Technical connection details"):
+                for error in errors:
+                    st.write(error)
 # ---------------- ABOUT ----------------
 elif page == "📚 About the Research":
     st.title("📚 About the Research")
