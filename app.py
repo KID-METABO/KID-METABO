@@ -21,7 +21,7 @@ from datetime import date, datetime
 
 # ============================================================
 
-# KID-METABO SMART
+# KID-METABO
 
 # Pediatric metabolic-health research prototype
 
@@ -31,7 +31,7 @@ from datetime import date, datetime
 
 st.set_page_config(
 
-   page_title="KID-METABO SMART",
+   page_title="KID-METABO",
 
    page_icon="👶🏻",
 
@@ -57,7 +57,7 @@ DB_PATH = os.path.join(
 
  
 
-st.markdown(""" <style> @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap'); html, body, [class*="css"] { font-family: Nunito, sans-serif; } .stApp { background: linear-gradient(180deg,#f4fbff 0%,#fff9f1 100%); } h1,h2,h3 { color: #17324d; font-weight: 900 !important; } [data-testid="stSidebar"] { background: linear-gradient(180deg,#e4f7ff,#f1edff); } .hero { padding: 35px; border-radius: 25px; color: white; background: linear-gradient(120deg,#22577a,#38a3a5,#80cfa9); box-shadow: 0 12px 30px #22577a22; } .hero h1,.hero h2,.hero p { color: white !important; } .hero h1 { font-size: clamp(2rem,5vw,3.5rem); } .feature { background: white; border: 1px solid #e4edf4; border-radius: 18px; padding: 18px; min-height: 145px; box-shadow: 0 5px 16px #1e415a0c; } .feature h3 { font-size: 1.1rem; } .banner { background: #e9f7f5; border-left: 5px solid #38a3a5; padding: 14px 18px; border-radius: 14px; } .small-note { font-size: .9rem; color: #536779; } div[data-testid="stMetric"] { background: white; padding: 14px; border-radius: 14px; border: 1px solid #e4edf4; } </style> """, unsafe_allow_html=True)
+st.markdown(""" <style> @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap'); html, body, [class*="css"] { font-family: Nunito, sans-serif; } .stApp { background: linear-gradient(180deg,#f4fbff 0%,#fff9f1 100%); } h1,h2,h3 { color: #17324d; font-weight: 900 !important; } [data-testid="stSidebar"] { background: linear-gradient(180deg,#e4f7ff,#f1edff); } .hero { position: relative; overflow: hidden; padding: 35px; border-radius: 25px; color: white; background: linear-gradient(120deg,#22577a,#38a3a5,#80cfa9); box-shadow: 0 12px 30px #22577a22; } .hero h1,.hero h2,.hero p { color: white !important; } .hero h1 { font-size: clamp(2rem,5vw,3.5rem); } .feature { background: white; border: 1px solid #e4edf4; border-radius: 18px; padding: 18px; min-height: 145px; box-shadow: 0 5px 16px #1e415a0c; } .feature h3 { font-size: 1.1rem; } .banner { background: #e9f7f5; border-left: 5px solid #38a3a5; padding: 14px 18px; border-radius: 14px; } .hero-kicker { letter-spacing: .12em; text-transform: uppercase; font-size: .78rem; font-weight: 900; opacity: .9; } .hero-panel { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); border-radius: 16px; padding: 14px 18px; } .home-card { background: white; border: 1px solid #e4edf4; border-radius: 18px; padding: 18px; min-height: 150px; box-shadow: 0 7px 22px #1e415a10; } .home-card .icon { font-size: 1.8rem; } .pulse-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#7be0ad; margin-right:8px; box-shadow:0 0 0 5px #7be0ad33; } .small-note { font-size: .9rem; color: #536779; } div[data-testid="stMetric"] { background: white; padding: 14px; border-radius: 14px; border: 1px solid #e4edf4; } </style> """, unsafe_allow_html=True)
 
  
 
@@ -1226,14 +1226,17 @@ PAGES = [
 
  
 
-st.sidebar.markdown("## 👶🏻 KID-METABO SMART")
+st.sidebar.markdown("## 👶🏻 KID-METABO")
 
 st.sidebar.caption("Pediatric metabolic-health research framework")
 st.sidebar.caption("AI explanations support review; they do not make clinical decisions.")
 
  
 
-page = st.sidebar.radio("Navigate", PAGES)
+if st.session_state.get("nav_redirect") in PAGES:
+   st.session_state["navigation_page"] = st.session_state.pop("nav_redirect")
+
+page = st.sidebar.radio("Navigate", PAGES, key="navigation_page")
 
  
 
@@ -1273,100 +1276,68 @@ if st.sidebar.button("Save current case", use_container_width=True):
 
 if page == "🏡 Home":
 
- 
+   now = datetime.now()
+   hour = now.hour
+   greeting = "Good morning" if hour < 12 else ("Good afternoon" if hour < 17 else "Good evening")
+   all_home_cases = get_all_cases()
+   saved_count = len(all_home_cases)
+   next_id = next_case_id()
+   completed, total = completeness(st.session_state.case)
+   completion_pct = int((completed / total) * 100) if total else 0
 
-   st.markdown(""" <div class="hero"> <h1>👶🏻 KID-METABO SMART</h1> <h2>Small steps. Stronger futures.</h2> <p> An AI-assisted digital framework for pediatric metabolic-risk screening and personalized family guidance in Kazakhstan. </p> </div> """, unsafe_allow_html=True)
-
- 
+   st.markdown(f""" <div class="hero"> <div class="hero-kicker"><span class="pulse-dot"></span> Pediatric metabolic-health research platform</div> <h1>👶🏻 KID-METABO</h1> <h2>Small steps. Stronger futures.</h2> <p style="font-size:1.08rem;max-width:780px;line-height:1.6;"> A connected digital framework bringing together a child's lifestyle, growth measurements, clinical context and family-centred support. </p> <div class="hero-panel"><b>{greeting}.</b> Welcome to your research workspace.<br> <span style="font-size:.9rem;opacity:.92;">{now.strftime('%A, %d %B %Y')} · {now.strftime('%H:%M')} local device time</span> </div> </div> """, unsafe_allow_html=True)
 
    st.write("")
+   st.subheader("Your workspace at a glance")
+   k1, k2, k3, k4 = st.columns(4)
+   k1.metric("Saved case profiles", saved_count)
+   k2.metric("Next case ID", next_id)
+   k3.metric("Active case", st.session_state.active_case)
+   k4.metric("Questionnaire completed", f"{completion_pct}%")
 
-   st.subheader("A connected approach to pediatric metabolic health")
+   st.progress(completion_pct / 100 if total else 0)
+   st.caption(f"Active case questionnaire: {completed} of {total} items completed")
 
- 
-
-   cols = st.columns(4)
-
- 
-
-   cards = [
-
-       ("🧩","Understand","Explore family, lifestyle and social context."),
-
-       ("📏","Measure","Record standardized pediatric anthropometry."),
-
-       ("🔗","Connect","Link responses to appropriate clinical review."),
-
-       ("🤝","Support","Help families and clinicians communicate.")
-
-   ]
-
- 
-
-   for col, card in zip(cols, cards):
-
-       with col:
-
-           st.markdown(
-
-               f""" <div class="feature"> <h2>{card[0]}</h2> <h3>{card[1]}</h3> <p>{card[2]}</p> </div> """,
-
-               unsafe_allow_html=True
-
-           )
-
- 
+   st.subheader("Continue with KID-METABO")
+   quick = st.columns(3)
+   with quick[0]:
+       st.markdown('<div class="home-card"><div class="icon">🪪</div><h3>Register a case</h3><p>Create a coded case record and document consent status before assessment.</p></div>', unsafe_allow_html=True)
+       if st.button("Start case registration", key="home_register", use_container_width=True):
+           st.session_state["nav_redirect"] = "🪪 Case Registration"
+           st.rerun()
+   with quick[1]:
+       st.markdown('<div class="home-card"><div class="icon">📂</div><h3>Explore saved cases</h3><p>Open the 15 development profiles and continue a structured case review.</p></div>', unsafe_allow_html=True)
+       if st.button("Open saved cases", key="home_saved", use_container_width=True):
+           st.session_state["nav_redirect"] = "📂 Saved Cases"
+           st.rerun()
+   with quick[2]:
+       st.markdown('<div class="home-card"><div class="icon">📏</div><h3>Review measurements</h3><p>Calculate raw BMI and follow the appropriate age-based pediatric pathway.</p></div>', unsafe_allow_html=True)
+       if st.button("Go to measurements", key="home_measure", use_container_width=True):
+           st.session_state["nav_redirect"] = "📏 Measurements & Results"
+           st.rerun()
 
    st.divider()
+   st.subheader("A connected approach to pediatric metabolic health")
+   cols = st.columns(4)
+   cards = [
+       ("🧩", "Understand", "Explore family, lifestyle and social context."),
+       ("📏", "Measure", "Record standardized pediatric anthropometry."),
+       ("🔗", "Connect", "Link relevant responses to clinical review."),
+       ("🤝", "Support", "Plan family-centred guidance and follow-up.")
+   ]
+   for col, card in zip(cols, cards):
+       with col:
+           st.markdown(f'<div class="feature"><h2>{card[0]}</h2><h3>{card[1]}</h3><p>{card[2]}</p></div>', unsafe_allow_html=True)
 
-   st.subheader("Case Summary Dashboard")
+   st.divider()
+   st.subheader("Active case snapshot")
    render_case_summary(st.session_state.case, compact=True)
    st.markdown("**Lifestyle domain completeness**")
    st.dataframe(case_lifestyle_profile(st.session_state.case), use_container_width=True, hide_index=True)
    st.error("CLINICAL OVERRIDE: concerning symptoms, abnormal measurements, rapid growth change, safeguarding concerns or clinician concern require appropriate assessment regardless of questionnaire responses or AI output.")
    st.caption("AI explains structured information; the clinician reviews, interprets and decides.")
 
-   st.divider()
-
-   st.subheader("Platform overview")
-
- 
-
-   st.write(""" KID-METABO SMART is designed to connect parent-assisted questionnaire information, pediatric measurements, transparent calculations, clinical review and family-centred guidance. """)
-
- 
-
-   a, b, c = st.columns(3)
-
-   a.metric("Questionnaire items", "90 core items")
-
-   b.metric("Age range", "5–17 years")
-
-   c.metric("AI architecture", "3 layers")
-
- 
-
-   st.subheader("Current case")
-
-   st.write(f"Case ID: `{st.session_state.active_case}`")
-
-   st.write(f"Questionnaire completeness: **{completed}/{total}**")
-
- 
-
-   st.info(
-
-       "Start by registering a coded case, recording consent status, "
-
-       "and entering the questionnaire responses."
-
-   )
-
- 
-
- 
-
-# ============================================================
+   st.info("KID-METABO is a research-development prototype. It organizes information for review; it does not diagnose or replace pediatric clinical assessment.")
 
 # 9. WORKING ALGORITHM
 
@@ -1378,7 +1349,7 @@ elif page == "🧭 Working Algorithm":
 
  
 
-   st.title("🧭 KID-METABO SMART — Working Algorithm")
+   st.title("🧭 KID-METABO — Working Algorithm")
 
  
 
@@ -1946,366 +1917,145 @@ elif page == "📝 Questionnaire":
 
 elif page == "📏 Measurements & Results":
 
- 
-
    st.title("📏 Measurements & Results")
-
- 
+   st.caption("Enter standardized measurements. The calculation pathway changes according to the child's age.")
 
    m = st.session_state.case.get("measurements", {})
-
- 
+   reg = st.session_state.case.get("registration", {})
+   default_age = float(m.get("Age (years)", reg.get("Age (years)", 5.0)) or 5.0)
+   default_age = max(0.0, min(17.0, default_age))
+   default_years = int(default_age)
+   default_months = int(round((default_age - default_years) * 12))
+   if default_months == 12:
+       default_years += 1
+       default_months = 0
 
    with st.form("measurements_form"):
-
- 
-
-       col1, col2 = st.columns(2)
-
- 
-
-       with col1:
-
-           age = st.number_input(
-
-               "Age (years)",
-
-               min_value=5.0,
-
-               max_value=17.99,
-
-               value=float(m.get("Age (years)", st.session_state.case.get("registration", {}).get("Age (years)", 5.0))),
-
-               step=0.1
-
-           )
-
- 
-
-           sex_options = ["Female","Male","Not recorded / requires review"]
-           current_sex = m.get("Sex for reference", st.session_state.case.get("registration", {}).get("Sex for growth-reference selection", "Female"))
-           sex = st.selectbox(
-               "Sex for growth-reference selection",
-               sex_options,
-               index=sex_options.index(current_sex) if current_sex in sex_options else 0
-           )
-
- 
-
-           height = st.number_input(
-
-               "Height (cm)",
-
-               min_value=0.0,
-
-               max_value=220.0,
-
-               value=float(m.get("Height (cm)", 0.0)),
-
-               step=0.1
-
-           )
-
- 
-
-           weight = st.number_input(
-
-               "Weight (kg)",
-
-               min_value=0.0,
-
-               max_value=200.0,
-
-               value=float(m.get("Weight (kg)", 0.0)),
-
-               step=0.1
-
-           )
-
- 
-
-           waist = st.number_input(
-
-               "Waist circumference (cm; optional)",
-
-               min_value=0.0,
-
-               max_value=200.0,
-
-               value=float(m.get("Waist circumference (cm)", 0.0) or 0.0),
-
-               step=0.1
-
-           )
-
- 
-
-       with col2:
-
-           sbp = st.number_input(
-
-               "Systolic BP (mmHg; optional)",
-
-               min_value=0,
-
-               max_value=250,
-
-               value=int(m.get("Systolic BP (mmHg)", 0) or 0)
-
-           )
-
- 
-
-           dbp = st.number_input(
-
-               "Diastolic BP (mmHg; optional)",
-
-               min_value=0,
-
-               max_value=160,
-
-               value=int(m.get("Diastolic BP (mmHg)", 0) or 0)
-
-           )
-
- 
-
-           measurement_date = st.date_input(
-
-               "Measurement date",
-
-               value=date.today()
-
-           )
-
- 
-
-           entered_by = st.selectbox(
-
-               "Entered by",
-
-               ["Healthcare professional","Research staff","Other"]
-
-           )
-
- 
-
-           measurement_method = st.text_input(
-
-               "Measurement method / notes",
-
-               value=str(m.get("Measurement method / notes", ""))
-
-           )
-
-           who_bmi_z = st.number_input(
-               "WHO BMI-for-age z-score (enter from WHO reference / AnthroPlus)",
-               min_value=-5.0, max_value=5.0,
-               value=float(m.get("WHO BMI-for-age z-score", 0.0) or 0.0),
-               step=0.1, format="%.2f",
-               help="This prototype does not derive the WHO z-score from raw BMI. Enter only a z-score calculated with the correct WHO sex-specific reference and exact age in completed months."
-           )
-           who_z_recorded = st.checkbox("WHO z-score has been calculated using the correct age- and sex-specific reference", value=bool(m.get("WHO z-score verified", False)))
-
- 
-
-       save_measurement = st.form_submit_button(
-
-           "Calculate and save",
-
-           use_container_width=True
-
-       )
-
- 
+       st.subheader("1. Child details")
+       c1, c2, c3 = st.columns(3)
+       with c1:
+           age_years = st.number_input("Completed age (years)", min_value=0, max_value=17, value=min(default_years, 17), step=1)
+       with c2:
+           age_months = st.number_input("Additional completed months", min_value=0, max_value=11, value=default_months, step=1, help="Enter completed months to establish exact age.")
+       with c3:
+           sex_options = ["Female", "Male", "Not recorded / requires review"]
+           current_sex = m.get("Sex for reference", reg.get("Sex for growth-reference selection", "Female"))
+           sex = st.selectbox("Sex for growth reference", sex_options, index=sex_options.index(current_sex) if current_sex in sex_options else 0)
+
+       total_months = int(age_years) * 12 + int(age_months)
+       age_decimal = total_months / 12
+       if total_months < 60:
+           st.info("**Age pathway: under 5 years.** This section calculates raw BMI only. Raw BMI is not used here to assign a pediatric weight-status category. For clinical growth assessment, use WHO Child Growth Standards, including weight-for-length/height as appropriate.")
+       elif total_months < 216:
+           st.success("**Age pathway: 5 years and older.** Calculate raw BMI, then interpret BMI-for-age using the WHO 2007 age- and sex-specific reference (the reference covers ages 5–19, including the 5–9-year group). A raw BMI number alone does not determine the category.")
+       else:
+           st.warning("This focused measurement interface supports ages 0–17 years. For ages 5–17, use the WHO 2007 BMI-for-age reference (published for ages 5–19); do not apply adult BMI cut-offs.")
+
+       st.subheader("2. Measurements")
+       a, b = st.columns(2)
+       with a:
+           height = st.number_input("Length / height (cm)", min_value=0.0, max_value=220.0, value=float(m.get("Height (cm)", 0.0) or 0.0), step=0.1, help="Use recumbent length where appropriate for young children and standing height when age/protocol requires it.")
+           weight = st.number_input("Weight (kg)", min_value=0.0, max_value=200.0, value=float(m.get("Weight (kg)", 0.0) or 0.0), step=0.1)
+           waist = st.number_input("Waist circumference (cm; optional)", min_value=0.0, max_value=200.0, value=float(m.get("Waist circumference (cm)", 0.0) or 0.0), step=0.1)
+       with b:
+           sbp = st.number_input("Systolic BP (mmHg; optional)", min_value=0, max_value=250, value=int(m.get("Systolic BP (mmHg)", 0) or 0))
+           dbp = st.number_input("Diastolic BP (mmHg; optional)", min_value=0, max_value=160, value=int(m.get("Diastolic BP (mmHg)", 0) or 0))
+           measurement_date = st.date_input("Measurement date", value=date.today())
+           entered_by = st.selectbox("Entered by", ["Healthcare professional", "Research staff", "Other"])
+       measurement_method = st.text_input("Measurement method / notes", value=str(m.get("Measurement method / notes", "")))
+
+       who_bmi_z = None
+       who_z_recorded = False
+       if 60 <= total_months < 216:
+           st.subheader("3. WHO BMI-for-age (5–17 years)")
+           who_bmi_z = st.number_input("WHO BMI-for-age z-score (SD)", min_value=-5.0, max_value=5.0, value=float(m.get("WHO BMI-for-age z-score", 0.0) or 0.0), step=0.1, format="%.2f", help="Enter only a z-score obtained from the correct WHO 2007 sex-specific reference using exact age in completed months and BMI.")
+           who_z_recorded = st.checkbox("I verified this z-score against the correct WHO age- and sex-specific reference", value=bool(m.get("WHO z-score verified", False)))
+
+       submit_label = "Calculate raw BMI" if total_months < 60 else "Calculate BMI and save measurements"
+       save_measurement = st.form_submit_button(submit_label, use_container_width=True, type="primary")
 
    if save_measurement:
-
- 
-
        if height <= 0 or weight <= 0:
-
-           st.error("Enter a valid height and weight.")
-
+           st.error("Enter a valid positive length/height and weight before calculating BMI.")
+       elif total_months >= 216:
+           st.error("This focused interface covers ages 0–17 years. Use an appropriate growth reference for older adolescents; never apply adult BMI cut-offs to children.")
+       elif total_months >= 60 and not who_z_recorded:
+           st.error("For ages 5–17, enter a WHO BMI-for-age z-score and confirm that it was verified. Raw BMI alone cannot classify pediatric weight status.")
        else:
-
- 
-
            measurements = {
-
-               "Age (years)": age,
-
+               "Age (years)": round(age_decimal, 4),
+               "Age (completed months)": total_months,
                "Sex for reference": sex,
-
                "Height (cm)": height,
-
                "Weight (kg)": weight,
-
                "Waist circumference (cm)": waist if waist > 0 else None,
-
                "Systolic BP (mmHg)": sbp if sbp > 0 else None,
-
                "Diastolic BP (mmHg)": dbp if dbp > 0 else None,
-
                "Measurement date": str(measurement_date),
-
                "Entered by": entered_by,
-
                "Measurement method / notes": measurement_method,
-               "WHO BMI-for-age z-score": who_bmi_z if who_z_recorded else None,
-               "WHO z-score verified": who_z_recorded
-
+               "WHO BMI-for-age z-score": who_bmi_z if (total_months >= 60 and who_z_recorded) else None,
+               "WHO z-score verified": bool(who_z_recorded) if total_months >= 60 else False,
+               "Age pathway": "Under 5: raw BMI only" if total_months < 60 else "5–17 years: WHO BMI-for-age"
            }
-
- 
-
-           st.session_state.case["measurements"] = (
-
-               calculate_measurements(measurements)
-
-           )
-
- 
-
+           st.session_state.case["measurements"] = calculate_measurements(measurements)
            save_active()
-
-           st.success("Measurements saved.")
-
+           st.success("Raw BMI calculated and measurements saved." if total_months < 60 else "BMI calculated and measurements saved.")
            st.rerun()
 
- 
-
    m = st.session_state.case.get("measurements", {})
-
- 
-
+   st.divider()
    st.subheader("Calculated results")
-
- 
-
    bmi = m.get("BMI (kg/m²)")
-
    whtr = m.get("Waist-to-height ratio")
+   r1, r2, r3 = st.columns(3)
+   r1.metric("Raw BMI", f"{bmi:.2f} kg/m²" if isinstance(bmi, (int, float)) else "Not calculated")
+   r2.metric("Waist-to-height ratio", f"{whtr:.3f}" if isinstance(whtr, (int, float)) else "Not available")
+   r3.metric("Age at measurement", f"{m.get('Age (completed months)', '—')} months" if m.get("Age (completed months)") is not None else "Not recorded")
 
- 
+   with st.expander("How is raw BMI calculated?", expanded=True):
+       st.latex(r"\mathrm{BMI} = \frac{\mathrm{Weight\ (kg)}}{\mathrm{Height\ (m)}^2}")
+       st.markdown("**Example:** If weight is 20 kg and height is 110 cm (1.10 m):")
+       st.latex(r"\mathrm{BMI} = \frac{20}{1.10^2} = 16.53\;\mathrm{kg/m^2}")
+       st.caption("Height in centimetres is divided by 100 before squaring. The BMI formula produces a raw numerical value; it does not by itself classify a child's growth status.")
 
-   a, b, c = st.columns(3)
-
- 
-
-   a.metric(
-
-       "BMI",
-
-       f"{bmi:.2f} kg/m²" if bmi is not None else "Not available"
-
-   )
-
- 
-
-   b.metric(
-
-       "Waist-to-height ratio",
-
-       str(whtr) if whtr is not None else "Not available"
-
-   )
-
- 
-
-   c.metric(
-
-       "Measurement date",
-
-       str(m.get("Measurement date", "Not recorded"))
-
-   )
-
- 
-
-   st.subheader("WHO BMI-for-age interpretation · ages 5–19 years")
-   st.caption("WHO 2007 Growth Reference · ages 5–19 years. Classification is based on BMI-for-age z-score (SD), not raw BMI. Use sex and exact age in completed months when obtaining the z-score from WHO AnthroPlus / WHO reference data.")
-   who_rows = [
-       {"WHO category":"Severe thinness", "BMI-for-age z-score":"< −3 SD"},
-       {"WHO category":"Thinness", "BMI-for-age z-score":"< −2 SD (and ≥ −3 SD)"},
-       {"WHO category":"No thinness / no overweight threshold crossed", "BMI-for-age z-score":"−2 SD to +1 SD inclusive"},
-       {"WHO category":"Overweight", "BMI-for-age z-score":"> +1 SD to +2 SD inclusive"},
-       {"WHO category":"Obesity", "BMI-for-age z-score":"> +2 SD"}
-   ]
-   st.table(pd.DataFrame(who_rows))
-   z = m.get("WHO BMI-for-age z-score")
-   if z is not None and m.get("WHO z-score verified"):
-       if z < -3: category = "Severe thinness"
-       elif z < -2: category = "Thinness"
-       elif z > 2: category = "Obesity"
-       elif z > 1: category = "Overweight"
-       else: category = "Between −2 SD and +1 SD"
-       st.metric("Recorded WHO BMI-for-age category", category)
+   age_saved_months = m.get("Age (completed months)")
+   if age_saved_months is not None and age_saved_months < 60:
+       st.info("**Under-five result:** Raw BMI is shown for calculation transparency only. Do not interpret it using adult BMI categories or use it alone to classify the child. For WHO growth assessment under five, use the appropriate Child Growth Standards (for example, weight-for-length/height) and clinical context.")
+   elif age_saved_months is not None and 60 <= age_saved_months < 120:
+       st.subheader("WHO BMI-for-age interpretation · ages 5–17 years (WHO 2007 reference: 5–19 years)")
+       st.caption("WHO 2007 Growth Reference. Categories are determined by BMI-for-age z-score (SD), not fixed raw BMI values. The z-score must use sex and exact age in completed months.")
+       who_rows = [
+           {"WHO category": "Severe thinness", "BMI-for-age z-score": "< −3 SD"},
+           {"WHO category": "Thinness", "BMI-for-age z-score": "≥ −3 to < −2 SD"},
+           {"WHO category": "No thinness / no overweight threshold crossed", "BMI-for-age z-score": "≥ −2 to ≤ +1 SD"},
+           {"WHO category": "Overweight", "BMI-for-age z-score": "> +1 to ≤ +2 SD"},
+           {"WHO category": "Obesity", "BMI-for-age z-score": "> +2 SD"}
+       ]
+       st.dataframe(pd.DataFrame(who_rows), use_container_width=True, hide_index=True)
+       z = m.get("WHO BMI-for-age z-score")
+       if z is not None and m.get("WHO z-score verified"):
+           if z < -3: category = "Severe thinness"
+           elif z < -2: category = "Thinness"
+           elif z > 2: category = "Obesity"
+           elif z > 1: category = "Overweight"
+           else: category = "No thinness / no overweight threshold crossed"
+           st.success(f"Recorded WHO BMI-for-age category: **{category}** (z-score {z:.2f} SD)")
+       else:
+           st.warning("No verified WHO z-score is recorded. The application will not infer a category from raw BMI.")
    else:
-       st.info("No verified WHO z-score recorded. The app will not infer a child’s category from raw BMI.")
-   st.warning("For children under 5 years, use WHO Child Growth Standards (e.g. weight-for-height/length), not the 5–19 BMI-for-age reference. This page's current measurement workflow is for ages 5–17.")
+       st.info("Enter and save a child's age and measurements to display the appropriate age-based interpretation guidance.")
 
-   st.latex(
-
-       r"\mathrm{BMI} = "
-
-       r"\frac{\mathrm{Weight\ (kg)}}{\mathrm{Height\ (m)}^2}"
-
-   )
-
- 
-
-   st.json(m)
-
- 
-
-   st.warning("Raw BMI is displayed for transparency only. Pediatric weight status must be interpreted using the verified age- and sex-specific WHO BMI-for-age z-score and the growth trajectory. Blood pressure is stored but is not automatically interpreted.")
-
- 
-
+   st.caption("Blood pressure is recorded for clinician review only; this prototype does not automatically interpret pediatric BP percentiles. Waist-to-height ratio is descriptive and is not used as a stand-alone pediatric diagnosis.")
+   if m:
+       st.subheader("Saved measurement record")
+       st.json(m)
    st.subheader("Data completeness")
-
- 
-
    completed, total = completeness(st.session_state.case)
-
- 
-
    st.write(f"Questionnaire: {completed}/{total} items completed")
+   st.write("Measurements: " + ("Recorded" if m else "Not recorded"))
+   st.download_button("Download current case report (JSON)", data=case_to_json(st.session_state.case), file_name=f"{st.session_state.active_case}_report.json", mime="application/json")
 
-   st.write(
-
-       "Measurements: " +
-
-       ("Recorded" if m else "Not recorded")
-
-   )
-
- 
-
-   st.download_button(
-
-       "Download current case report (JSON)",
-
-       data=case_to_json(st.session_state.case),
-
-       file_name=f"{st.session_state.active_case}_report.json",
-
-       mime="application/json"
-
-   )
-
- 
-
- 
-
-# ============================================================
-
-# 13. CLINICAL CARE LINKAGE
-
-# ============================================================
-
- 
 
 elif page == "🔗 Clinical Care Linkage":
 
@@ -2656,7 +2406,7 @@ elif page == "🤖 AI Assistant":
 
  
 
-       safety = """ You are an educational explanation assistant for KID-METABO SMART. Mandatory safeguards: - Do not diagnose any child. - Do not classify pediatric obesity or metabolic syndrome. - Do not create a risk score. - Do not apply adult BMI cut-offs. - Do not invent BMI-for-age z-scores. - Do not independently interpret pediatric blood pressure. - Do not prescribe medicines, supplements or restrictive diets. - Do not invent missing data. - Structure the answer under: (1) Reported facts, (2) Missing or uncertain information, (3) Neutral clinician-review questions, and (4) Supportive family-friendly explanation. - State clearly that AI explains; clinician decides. Never issue a diagnosis, score, treatment decision or referral decision. - Distinguish reported information from clinical interpretation. - Suggest clinician review where appropriate. - Use respectful, non-stigmatising language. - Protect confidentiality. - Do not claim this research prototype is clinically validated. """
+       safety = """ You are an educational explanation assistant for KID-METABO. Mandatory safeguards: - Do not diagnose any child. - Do not classify pediatric obesity or metabolic syndrome. - Do not create a risk score. - Do not apply adult BMI cut-offs. - Do not invent BMI-for-age z-scores. - Do not independently interpret pediatric blood pressure. - Do not prescribe medicines, supplements or restrictive diets. - Do not invent missing data. - Structure the answer under: (1) Reported facts, (2) Missing or uncertain information, (3) Neutral clinician-review questions, and (4) Supportive family-friendly explanation. - State clearly that AI explains; clinician decides. Never issue a diagnosis, score, treatment decision or referral decision. - Distinguish reported information from clinical interpretation. - Suggest clinician review where appropriate. - Use respectful, non-stigmatising language. - Protect confidentiality. - Do not claim this research prototype is clinically validated. """
 
  
 
@@ -3451,9 +3201,11 @@ elif page == "📚 About the Research":
 
  
 
-   st.write(""" **KID-METABO SMART: Development of an AI-Assisted Digital Framework for Pediatric Metabolic-Risk Screening and Personalized Family Guidance in Kazakhstan.** """)
+   st.write(""" **KID-METABO: Development of an Integrated Digital Framework for Pediatric Metabolic-Risk Screening and Personalized Family-Centred Care in Kazakhstan.** """)
 
  
+
+   st.info("The first 15 case profiles in the Saved Cases library are fictional development scenarios prepared to demonstrate questionnaire mapping and workflow testing; they are not recruited participants or observed clinical data.")
 
    st.header("Research problem")
 
@@ -3467,9 +3219,13 @@ elif page == "📚 About the Research":
 
  
 
-   st.write(""" To develop a culturally adaptable, AI-assisted digital framework integrating lifestyle questionnaire findings, standardized pediatric anthropometry and clinician-led assessment to support personalized family guidance and appropriate clinical referral. """)
+   st.write(""" To develop a culturally adaptable digital framework integrating lifestyle questionnaire findings, age-appropriate anthropometric assessment and clinician-led review to support personalized family guidance and appropriate clinical referral. """)
 
  
+
+   st.header("Digital prototype and current capabilities")
+
+   st.write(""" The KID-METABO web prototype includes coded case registration, the 90-item questionnaire across Sections A–I, a saved-case library containing 15 fictional development profiles, a stepwise algorithm, measurements and results, response-linked clinical care prompts, a clinician review and follow-up portal, AI-assisted explanatory summaries, and data import/export and backup tools. The AI layer is designed to explain structured information and support communication. It is not a diagnostic engine and cannot replace clinician assessment, prescribe treatment or override clinical judgement. The current BMI workflow calculates raw BMI; the 5–17-year WHO classification requires a separately verified age- and sex-specific z-score. """)
 
    st.header("Specific objectives")
 
@@ -3515,7 +3271,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write(""" The application combines the existing 90-item questionnaire (Sections A–I) with the focused PDF-derived question bank. Overlapping questions are mapped to reduce duplicate data entry. The questionnaire is a proposed research instrument and should undergo expert review and cognitive testing before use as a formal research measure. Staff-only measurements should be recorded using standardized procedures. Pediatric BMI interpretation requires validated age- and sex-specific growth references. """)
+   st.write(""" The application combines the existing 90-item questionnaire (Sections A–I) with the focused PDF-derived question bank. Overlapping questions are mapped to reduce duplicate data entry. The questionnaire is a proposed research instrument and should undergo expert review and cognitive testing before use as a formal research measure. Staff-only measurements should be recorded using standardized procedures. For children under five, the interface calculates raw BMI for transparency only and directs growth assessment to the WHO Child Growth Standards, including weight-for-length or weight-for-height as appropriate. For ages 5–17, raw BMI is calculated and weight-status interpretation follows WHO 2007 BMI-for-age z-score thresholds using exact age in completed months and sex. The reference includes the 5–9-year group and extends through age 19. Adult BMI cut-offs are not applied to children. The current prototype requires a verified WHO z-score to be entered; it does not calculate z-scores automatically. """)
 
  
 
@@ -3545,7 +3301,8 @@ elif page == "📚 About the Research":
 
        "The questionnaire has not yet been validated.",
 
-       "No automatic pediatric BMI-for-age z-score is calculated.",
+       "WHO BMI-for-age z-scores are not calculated automatically; a verified age- and sex-specific z-score must be entered for the 5–17-year pathway.",
+       "Under-five raw BMI is not a stand-alone growth-status classification; WHO Child Growth Standards and clinical assessment are required.",
 
        "No pediatric blood-pressure interpretation is implemented.",
 
@@ -3629,7 +3386,7 @@ st.divider()
 
 st.caption(
 
-   "KID-METABO SMART • Pediatric metabolic-health research prototype"
+   "KID-METABO • Pediatric metabolic-health research prototype"
 
    " • Case: " + st.session_state.active_case
 
