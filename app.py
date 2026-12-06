@@ -14,6 +14,7 @@ import time
 import gzip
 import base64
 import re
+import math
 
 from datetime import date, datetime
 
@@ -649,8 +650,10 @@ def builtin_case_series():
 
 def next_case_id():
     ids = [x.get("case_id", "") for x in get_all_cases()]
+    with db() as conn:
+        deleted = [row[0] for row in conn.execute("SELECT case_id FROM deleted_cases").fetchall()]
     nums = []
-    for cid in ids:
+    for cid in ids + deleted:
         match = re.fullmatch(r"CASE-(\d+)", str(cid))
         if match:
             nums.append(int(match.group(1)))
@@ -662,6 +665,8 @@ def db():
    conn = sqlite3.connect(DB_PATH, timeout=30)
 
    conn.execute(""" CREATE TABLE IF NOT EXISTS cases ( case_id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL ) """)
+
+   conn.execute(""" CREATE TABLE IF NOT EXISTS deleted_cases ( case_id TEXT PRIMARY KEY, deleted_at TEXT NOT NULL ) """)
 
    conn.execute(""" CREATE TABLE IF NOT EXISTS reviews ( id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL, review_date TEXT, clinician TEXT, role TEXT, disposition TEXT, assessment TEXT, plan TEXT, followup_date TEXT, created_at TEXT ) """)
 
@@ -725,12 +730,26 @@ def get_all_cases():
 
  
 
+def delete_case_record(case_id):
+   """Delete a case and its review history; tombstone prevents demo-case reseeding."""
+   with db() as conn:
+       conn.execute("DELETE FROM cases WHERE case_id=?", (case_id,))
+       conn.execute("DELETE FROM reviews WHERE case_id=?", (case_id,))
+       conn.execute(
+           "INSERT OR REPLACE INTO deleted_cases(case_id, deleted_at) VALUES(?,?)",
+           (case_id, datetime.now().isoformat(timespec="seconds"))
+       )
+
+
 def seed_builtin_cases():
-   """Insert the 15 supplied development profiles without overwriting existing records."""
+   """Insert built-in development profiles without resurrecting deleted records."""
    existing = {x.get("case_id") for x in get_all_cases()}
+   with db() as conn:
+       deleted = {row[0] for row in conn.execute("SELECT case_id FROM deleted_cases").fetchall()}
    added = 0
    for case in builtin_case_series():
-       if case.get("case_id") not in existing:
+       cid = case.get("case_id")
+       if cid not in existing and cid not in deleted:
            save_case(case)
            added += 1
    return added
@@ -948,46 +967,120 @@ def safe_float(value):
  
 
 def calculate_measurements(measurements):
-
    height = safe_float(measurements.get("Height (cm)"))
-
+   bmi_height = safe_float(measurements.get("BMI calculation height (cm)")) or height
    weight = safe_float(measurements.get("Weight (kg)"))
-
    waist = safe_float(measurements.get("Waist circumference (cm)"))
-
- 
-
    result = dict(measurements)
-
- 
-
-   if height and weight and height > 0:
-
-       bmi = weight / ((height / 100) ** 2)
-
-       result["BMI (kg/m²)"] = round(bmi, 2)
-
+   if bmi_height and weight and bmi_height > 0:
+       result["BMI (kg/m²)"] = round(weight / ((bmi_height / 100) ** 2), 2)
    else:
-
        result["BMI (kg/m²)"] = None
-
- 
-
    if height and waist and height > 0 and waist > 0:
-
        result["Waist-to-height ratio"] = round(waist / height, 3)
-
    else:
-
        result["Waist-to-height ratio"] = None
-
- 
-
    return result
 
- 
 
- 
+WHO_BMI_0_5_URL = "https://raw.githubusercontent.com/abusuraihsakhri/bmi-zscore-who-calculator/master/data/who_bmi_0_5.tsv"
+WHO_BMI_5_19_URL = "https://raw.githubusercontent.com/abusuraihsakhri/bmi-zscore-who-calculator/master/data/who_bmi_5_19.tsv"
+
+
+@st.cache_data(show_spinner=False)
+def load_who_bmi_reference_tables():
+   """Load mirrored WHO 2006 and WHO 2007 LMS reference tables."""
+   under5 = pd.read_csv(WHO_BMI_0_5_URL, sep="\t")
+   school_age = pd.read_csv(WHO_BMI_5_19_URL, sep="\t")
+   if not {"sex", "age", "l", "m", "s", "loh"}.issubset(under5.columns):
+       raise ValueError("WHO 2006 reference table format is incomplete.")
+   if not {"sex", "age", "l", "m", "s"}.issubset(school_age.columns):
+       raise ValueError("WHO 2007 reference table format is incomplete.")
+   if under5.empty or school_age.empty:
+       raise ValueError("WHO reference tables are empty.")
+   return under5, school_age
+
+
+def _who_measure_at_z(z, L, M, S):
+   if abs(L) < 1e-12:
+       return M * math.exp(S * z)
+   base = 1.0 + L * S * z
+   if base <= 0:
+       raise ValueError("Invalid WHO LMS reference parameters.")
+   return M * (base ** (1.0 / L))
+
+
+def _who_adjusted_lms_z(bmi, L, M, S):
+   if bmi <= 0 or M <= 0 or S <= 0:
+       raise ValueError("BMI and WHO LMS parameters must be positive.")
+   if abs(L) < 1e-12:
+       z = math.log(bmi / M) / S
+   else:
+       z = ((bmi / M) ** L - 1.0) / (L * S)
+   if z > 3:
+       sd3 = _who_measure_at_z(3, L, M, S)
+       sd2 = _who_measure_at_z(2, L, M, S)
+       return 3.0 + (bmi - sd3) / (sd3 - sd2)
+   if z < -3:
+       sdneg3 = _who_measure_at_z(-3, L, M, S)
+       sdneg2 = _who_measure_at_z(-2, L, M, S)
+       return -3.0 + (bmi - sdneg3) / (sdneg2 - sdneg3)
+   return z
+
+
+def calculate_who_bmi_for_age(bmi, age_months, sex, under5_table, school_age_table, age_days=None):
+   """Calculate WHO BMI-for-age z-score using sex- and age-specific LMS values."""
+   sex_code = 1 if str(sex).strip().lower() == "male" else 2 if str(sex).strip().lower() == "female" else None
+   if sex_code is None:
+       raise ValueError("Select male or female so the correct WHO reference can be used.")
+   age_months = float(age_months)
+   if age_months < 60:
+       exact_age_days = int(age_days) if age_days not in (None, 0) else int(math.floor(age_months * (365.25 / 12.0) + 0.5))
+       if exact_age_days < 0 or exact_age_days > 1826:
+           raise ValueError("For children under five, exact age in days must be between 0 and 1826.")
+       row = under5_table[(under5_table["sex"] == sex_code) & (under5_table["age"] == exact_age_days)]
+       if row.empty:
+           raise ValueError("Selected age is outside the WHO 2006 BMI-for-age table.")
+       ref = row.iloc[0]
+       L, M, S = float(ref["l"]), float(ref["m"]), float(ref["s"])
+       standard = "WHO Child Growth Standards 2006 (birth to <5 years)"
+       reference_age = f"{exact_age_days} days" + (" (exact age entered)" if age_days not in (None, 0) else " (estimated from completed months)")
+       measurement_mode = "Length" if str(ref.get("loh", "")).upper() == "L" else "Height"
+   else:
+       if age_months >= 229:
+           raise ValueError("WHO 2007 BMI-for-age reference ends before 229 completed months.")
+       low = int(math.floor(age_months))
+       high = int(math.ceil(age_months))
+       rows = school_age_table[school_age_table["sex"] == sex_code].set_index("age")
+       if low not in rows.index or high not in rows.index:
+           raise ValueError("Selected age is outside the WHO 2007 BMI-for-age table.")
+       lo, hi = rows.loc[low], rows.loc[high]
+       frac = age_months - low
+       L = float(lo["l"] + frac * (hi["l"] - lo["l"]))
+       M = float(lo["m"] + frac * (hi["m"] - lo["m"]))
+       S = float(lo["s"] + frac * (hi["s"] - lo["s"]))
+       standard = "WHO Growth Reference 2007 (5–19 years)"
+       reference_age = f"{age_months:.1f} completed months"
+       measurement_mode = "Standing height"
+   z = _who_adjusted_lms_z(float(bmi), L, M, S)
+   percentile = max(0.01, min(99.99, 0.5 * (1.0 + math.erf(z / math.sqrt(2.0))) * 100.0))
+   if age_months < 60:
+       if z > 3: category = "Obesity"
+       elif z > 2: category = "Overweight"
+       elif z > 1: category = "At risk of overweight"
+       elif z < -3: category = "Very low BMI-for-age"
+       elif z < -2: category = "Low BMI-for-age"
+       else: category = "Within reference range"
+   else:
+       if z > 2: category = "Obesity"
+       elif z > 1: category = "Overweight"
+       elif z < -3: category = "Severe thinness"
+       elif z < -2: category = "Thinness"
+       else: category = "Within reference range"
+   return {"z": round(z, 3), "percentile": round(percentile, 2), "category": category,
+           "standard": standard, "reference_age": reference_age, "measurement_mode": measurement_mode,
+           "L": round(L, 5), "M": round(M, 5), "S": round(S, 5)}
+
 
 def completeness(case):
 
@@ -1069,7 +1162,7 @@ def render_case_summary(case, compact=False):
         a,b,c=st.columns(3)
         a.metric("Raw BMI", f"{bmi:.2f} kg/m²" if isinstance(bmi,(int,float)) else "Not recorded")
         a2=meas.get("WHO BMI-for-age z-score")
-        b.metric("WHO BMI-for-age z-score", f"{a2:.2f}" if isinstance(a2,(int,float)) and meas.get("WHO z-score verified") else "Not verified")
+        b.metric("WHO BMI-for-age z-score", f"{a2:.2f}" if isinstance(a2,(int,float)) and meas.get("WHO z-score automatically calculated") else "Not calculated")
         c.metric("BP", (str(meas.get("Systolic BP (mmHg)")) + "/" + str(meas.get("Diastolic BP (mmHg)"))) if meas.get("Systolic BP (mmHg)") and meas.get("Diastolic BP (mmHg)") else "Not recorded")
     else:
         st.caption("No anthropometric measurements have been recorded for this case.")
@@ -1276,16 +1369,13 @@ if st.sidebar.button("Save current case", use_container_width=True):
 
 if page == "🏡 Home":
 
-   now = datetime.now()
-   hour = now.hour
-   greeting = "Good morning" if hour < 12 else ("Good afternoon" if hour < 17 else "Good evening")
    all_home_cases = get_all_cases()
    saved_count = len(all_home_cases)
    next_id = next_case_id()
    completed, total = completeness(st.session_state.case)
    completion_pct = int((completed / total) * 100) if total else 0
 
-   st.markdown(f""" <div class="hero"> <div class="hero-kicker"><span class="pulse-dot"></span> Pediatric metabolic-health research platform</div> <h1>👶🏻 KID-METABO</h1> <h2>Small steps. Stronger futures.</h2> <p style="font-size:1.08rem;max-width:780px;line-height:1.6;"> A connected digital framework bringing together a child's lifestyle, growth measurements, clinical context and family-centred support. </p> <div class="hero-panel"><b>{greeting}.</b> Welcome to your research workspace.<br> <span style="font-size:.9rem;opacity:.92;">{now.strftime('%A, %d %B %Y')} · {now.strftime('%H:%M')} local device time</span> </div> </div> """, unsafe_allow_html=True)
+   st.markdown(f""" <div class="hero"> <div class="hero-kicker"><span class="pulse-dot"></span> Pediatric metabolic-health research platform</div> <h1>👶🏻 KID-METABO</h1> <h2>Small steps. Stronger futures.</h2> <p style="font-size:1.08rem;max-width:780px;line-height:1.6;"> A connected digital framework bringing together a child's lifestyle, growth measurements, clinical context and family-centred support. </p> <div class="hero-panel"><b>Welcome to your research workspace.</b><br> <span style="font-size:.9rem;opacity:.92;">A practical workspace for structured pediatric growth and lifestyle review.</span> </div> </div> """, unsafe_allow_html=True)
 
    st.write("")
    st.subheader("Your workspace at a glance")
@@ -1311,7 +1401,7 @@ if page == "🏡 Home":
            st.session_state["nav_redirect"] = "📂 Saved Cases"
            st.rerun()
    with quick[2]:
-       st.markdown('<div class="home-card"><div class="icon">📏</div><h3>Review measurements</h3><p>Calculate raw BMI and follow the appropriate age-based pediatric pathway.</p></div>', unsafe_allow_html=True)
+       st.markdown('<div class="home-card"><div class="icon">📏</div><h3>Review measurements</h3><p>Calculate BMI and automatically interpret it with the correct WHO age- and sex-specific reference.</p></div>', unsafe_allow_html=True)
        if st.button("Go to measurements", key="home_measure", use_container_width=True):
            st.session_state["nav_redirect"] = "📏 Measurements & Results"
            st.rerun()
@@ -1377,7 +1467,7 @@ elif page == "🧭 Working Algorithm":
 
        ("6. Transparent calculations",
 
-        "Calculate raw BMI and waist-to-height ratio when measurements are available."),
+        "Calculate BMI and WHO BMI-for-age z-score automatically from age, sex, height and weight."),
 
        ("7. Clinical care linkage",
 
@@ -1484,7 +1574,7 @@ elif page == "🪪 Case Registration":
        with age_col1:
            age = st.number_input(
                "Child age (completed years)",
-               min_value=5, max_value=17,
+               min_value=0, max_value=17,
                value=int(registration.get("Age (years)", 5))
            )
        with age_col2:
@@ -1492,7 +1582,7 @@ elif page == "🪪 Case Registration":
                "Additional completed months (0–11)",
                min_value=0, max_value=11,
                value=int(registration.get("Age (additional months)", 0)),
-               help="Record exact age in completed months for growth-reference lookup. The WHO z-score is still calculated externally."
+               help="Record completed months; this age is used for automatic WHO BMI-for-age z-score calculation in Measurements & Results."
            )
 
  
@@ -1709,6 +1799,16 @@ elif page == "📂 Saved Cases":
                        st.rerun()
                with right:
                    st.download_button("Download case JSON", data=case_to_json(record), file_name=f"{cid}.json", mime="application/json", key=f"download_{cid}", use_container_width=True)
+               st.warning("Deleting a case permanently removes its saved record and clinician-review history. This cannot be undone.")
+               confirm_delete = st.checkbox(f"I confirm that I want to permanently delete {cid}", key=f"confirm_delete_{cid}")
+               if st.button(f"Delete {cid}", key=f"delete_{cid}", disabled=not confirm_delete, use_container_width=True):
+                   delete_case_record(cid)
+                   if st.session_state.active_case == cid:
+                       replacement_id = next_case_id()
+                       set_active_case(replacement_id)
+                       save_active()
+                   st.success(f"{cid} was deleted.")
+                   st.rerun()
    else:
        st.warning("No cases match your search.")
    st.divider()
@@ -1918,17 +2018,18 @@ elif page == "📝 Questionnaire":
 elif page == "📏 Measurements & Results":
 
    st.title("📏 Measurements & Results")
-   st.caption("Enter standardized measurements. The calculation pathway changes according to the child's age.")
-
+   st.caption("Enter the child's age, sex and standardized measurements. KID-METABO calculates BMI and WHO BMI-for-age z-score automatically.")
    m = st.session_state.case.get("measurements", {})
    reg = st.session_state.case.get("registration", {})
-   default_age = float(m.get("Age (years)", reg.get("Age (years)", 5.0)) or 5.0)
+   default_age_value = m.get("Age (years)", reg.get("Age (years)", 5.0))
+   default_age = float(5.0 if default_age_value is None else default_age_value)
    default_age = max(0.0, min(17.0, default_age))
    default_years = int(default_age)
-   default_months = int(round((default_age - default_years) * 12))
+   default_months = int(m.get("Age (completed months)", reg.get("Age (additional months)", round((default_age - default_years) * 12))) or 0) % 12
    if default_months == 12:
        default_years += 1
        default_months = 0
+   st.info("**Automatic calculation:** raw BMI is calculated first. The app selects WHO 2006 for children under 5 or WHO 2007 for ages 5–19, using age and sex to retrieve the correct LMS reference values.")
 
    with st.form("measurements_form"):
        st.subheader("1. Child details")
@@ -1936,117 +2037,122 @@ elif page == "📏 Measurements & Results":
        with c1:
            age_years = st.number_input("Completed age (years)", min_value=0, max_value=17, value=min(default_years, 17), step=1)
        with c2:
-           age_months = st.number_input("Additional completed months", min_value=0, max_value=11, value=default_months, step=1, help="Enter completed months to establish exact age.")
+           age_months = st.number_input("Additional completed months", min_value=0, max_value=11, value=default_months, step=1, help="Exact completed months are used for the WHO reference lookup.")
        with c3:
            sex_options = ["Female", "Male", "Not recorded / requires review"]
            current_sex = m.get("Sex for reference", reg.get("Sex for growth-reference selection", "Female"))
-           sex = st.selectbox("Sex for growth reference", sex_options, index=sex_options.index(current_sex) if current_sex in sex_options else 0)
-
+           sex = st.selectbox("Sex for WHO reference", sex_options, index=sex_options.index(current_sex) if current_sex in sex_options else 0)
        total_months = int(age_years) * 12 + int(age_months)
        age_decimal = total_months / 12
-       if total_months < 60:
-           st.info("**Age pathway: under 5 years.** This section calculates raw BMI only. Raw BMI is not used here to assign a pediatric weight-status category. For clinical growth assessment, use WHO Child Growth Standards, including weight-for-length/height as appropriate.")
-       elif total_months < 216:
-           st.success("**Age pathway: 5 years and older.** Calculate raw BMI, then interpret BMI-for-age using the WHO 2007 age- and sex-specific reference (the reference covers ages 5–19, including the 5–9-year group). A raw BMI number alone does not determine the category.")
-       else:
-           st.warning("This focused measurement interface supports ages 0–17 years. For ages 5–17, use the WHO 2007 BMI-for-age reference (published for ages 5–19); do not apply adult BMI cut-offs.")
-
+       exact_age_days = st.number_input("Exact age in days (optional; improves under-five calculation)", min_value=0, max_value=1826, value=int(m.get("Age (days for WHO reference)", 0) or 0), step=1, help="For children under 5, enter exact age in days if known. Leave 0 to let the app estimate the nearest day from completed months. This field is ignored from age 5 onward.")
        st.subheader("2. Measurements")
        a, b = st.columns(2)
        with a:
-           height = st.number_input("Length / height (cm)", min_value=0.0, max_value=220.0, value=float(m.get("Height (cm)", 0.0) or 0.0), step=0.1, help="Use recumbent length where appropriate for young children and standing height when age/protocol requires it.")
+           height = st.number_input("Length / height (cm)", min_value=0.0, max_value=220.0, value=float(m.get("Height (cm)", 0.0) or 0.0), step=0.1, help="Use recumbent length below 2 years and standing height from 2 years, following the measurement protocol.")
            weight = st.number_input("Weight (kg)", min_value=0.0, max_value=200.0, value=float(m.get("Weight (kg)", 0.0) or 0.0), step=0.1)
            waist = st.number_input("Waist circumference (cm; optional)", min_value=0.0, max_value=200.0, value=float(m.get("Waist circumference (cm)", 0.0) or 0.0), step=0.1)
        with b:
+           default_method = "Recumbent length" if total_months < 24 else "Standing height"
+           method_options = ["Recumbent length", "Standing height"]
+           saved_method = m.get("Measurement method", default_method)
+           method = st.selectbox("How was length / height measured?", method_options, index=method_options.index(saved_method) if saved_method in method_options else method_options.index(default_method))
            sbp = st.number_input("Systolic BP (mmHg; optional)", min_value=0, max_value=250, value=int(m.get("Systolic BP (mmHg)", 0) or 0))
            dbp = st.number_input("Diastolic BP (mmHg; optional)", min_value=0, max_value=160, value=int(m.get("Diastolic BP (mmHg)", 0) or 0))
            measurement_date = st.date_input("Measurement date", value=date.today())
-           entered_by = st.selectbox("Entered by", ["Healthcare professional", "Research staff", "Other"])
-       measurement_method = st.text_input("Measurement method / notes", value=str(m.get("Measurement method / notes", "")))
-
-       who_bmi_z = None
-       who_z_recorded = False
-       if 60 <= total_months < 216:
-           st.subheader("3. WHO BMI-for-age (5–17 years)")
-           who_bmi_z = st.number_input("WHO BMI-for-age z-score (SD)", min_value=-5.0, max_value=5.0, value=float(m.get("WHO BMI-for-age z-score", 0.0) or 0.0), step=0.1, format="%.2f", help="Enter only a z-score obtained from the correct WHO 2007 sex-specific reference using exact age in completed months and BMI.")
-           who_z_recorded = st.checkbox("I verified this z-score against the correct WHO age- and sex-specific reference", value=bool(m.get("WHO z-score verified", False)))
-
-       submit_label = "Calculate raw BMI" if total_months < 60 else "Calculate BMI and save measurements"
-       save_measurement = st.form_submit_button(submit_label, use_container_width=True, type="primary")
+       entered_by = st.selectbox("Entered by", ["Healthcare professional", "Research staff", "Other"])
+       measurement_notes = st.text_input("Measurement notes (optional)", value=str(m.get("Measurement method / notes", "")))
+       save_measurement = st.form_submit_button("Calculate BMI + WHO z-score and save", use_container_width=True, type="primary")
 
    if save_measurement:
        if height <= 0 or weight <= 0:
-           st.error("Enter a valid positive length/height and weight before calculating BMI.")
-       elif total_months >= 216:
-           st.error("This focused interface covers ages 0–17 years. Use an appropriate growth reference for older adolescents; never apply adult BMI cut-offs to children.")
-       elif total_months >= 60 and not who_z_recorded:
-           st.error("For ages 5–17, enter a WHO BMI-for-age z-score and confirm that it was verified. Raw BMI alone cannot classify pediatric weight status.")
+           st.error("Enter a valid positive length/height and weight before calculating.")
+       elif sex == "Not recorded / requires review":
+           st.error("Select the child's sex for the WHO reference. The app will not guess or assign a reference.")
        else:
-           measurements = {
-               "Age (years)": round(age_decimal, 4),
-               "Age (completed months)": total_months,
-               "Sex for reference": sex,
-               "Height (cm)": height,
-               "Weight (kg)": weight,
-               "Waist circumference (cm)": waist if waist > 0 else None,
-               "Systolic BP (mmHg)": sbp if sbp > 0 else None,
-               "Diastolic BP (mmHg)": dbp if dbp > 0 else None,
-               "Measurement date": str(measurement_date),
-               "Entered by": entered_by,
-               "Measurement method / notes": measurement_method,
-               "WHO BMI-for-age z-score": who_bmi_z if (total_months >= 60 and who_z_recorded) else None,
-               "WHO z-score verified": bool(who_z_recorded) if total_months >= 60 else False,
-               "Age pathway": "Under 5: raw BMI only" if total_months < 60 else "5–17 years: WHO BMI-for-age"
-           }
-           st.session_state.case["measurements"] = calculate_measurements(measurements)
-           save_active()
-           st.success("Raw BMI calculated and measurements saved." if total_months < 60 else "BMI calculated and measurements saved.")
-           st.rerun()
+           bmi_height = float(height)
+           conversion_note = "No length/height conversion applied."
+           if total_months < 24 and method == "Standing height":
+               bmi_height = height + 0.7
+               conversion_note = "WHO conversion applied: +0.7 cm to standing height for a child under 24 months."
+           elif total_months >= 24 and method == "Recumbent length":
+               bmi_height = height - 0.7
+               conversion_note = "WHO conversion applied: −0.7 cm to recumbent length for a child aged 24 months or older."
+           if bmi_height <= 0:
+               st.error("The converted length/height is invalid. Check the measurement.")
+           else:
+               raw_bmi = weight / ((bmi_height / 100) ** 2)
+               try:
+                   under5_table, school_age_table = load_who_bmi_reference_tables()
+                   who = calculate_who_bmi_for_age(raw_bmi, total_months, sex, under5_table, school_age_table, exact_age_days)
+                   measurements = {
+                       "Age (years)": round(age_decimal, 4), "Age (completed months)": total_months,
+                       "Sex for reference": sex, "Height (cm)": height, "Weight (kg)": weight,
+                       "Measurement method": method, "BMI calculation height (cm)": round(bmi_height, 2),
+                       "Age (days for WHO reference)": exact_age_days if total_months < 60 and exact_age_days > 0 else None,
+                       "Length/height conversion": conversion_note,
+                       "Waist circumference (cm)": waist if waist > 0 else None,
+                       "Systolic BP (mmHg)": sbp if sbp > 0 else None,
+                       "Diastolic BP (mmHg)": dbp if dbp > 0 else None,
+                       "Measurement date": str(measurement_date), "Entered by": entered_by,
+                       "Measurement method / notes": measurement_notes,
+                       "WHO BMI-for-age z-score": who["z"], "WHO BMI-for-age percentile": who["percentile"],
+                       "WHO BMI-for-age category": who["category"], "WHO reference standard": who["standard"],
+                       "WHO reference age": who["reference_age"],
+                       "WHO reference LMS": {"L": who["L"], "M": who["M"], "S": who["S"]},
+                       "WHO z-score automatically calculated": True,
+                       "Age pathway": "Under 5: WHO Child Growth Standards 2006" if total_months < 60 else "5–17 years: WHO Growth Reference 2007"
+                   }
+                   st.session_state.case["measurements"] = calculate_measurements(measurements)
+                   save_active()
+                   st.success("BMI and WHO BMI-for-age z-score calculated automatically and saved.")
+                   st.rerun()
+               except Exception as exc:
+                   st.error(f"The WHO reference calculation could not be completed: {exc}")
+                   st.caption("Check the internet connection and the child's age, sex and measurements. No z-score has been guessed or manually substituted.")
 
    m = st.session_state.case.get("measurements", {})
    st.divider()
-   st.subheader("Calculated results")
+   st.subheader("3. Calculated results")
    bmi = m.get("BMI (kg/m²)")
-   whtr = m.get("Waist-to-height ratio")
-   r1, r2, r3 = st.columns(3)
+   z = m.get("WHO BMI-for-age z-score")
+   percentile = m.get("WHO BMI-for-age percentile")
+   category = m.get("WHO BMI-for-age category")
+   r1, r2, r3, r4 = st.columns(4)
    r1.metric("Raw BMI", f"{bmi:.2f} kg/m²" if isinstance(bmi, (int, float)) else "Not calculated")
-   r2.metric("Waist-to-height ratio", f"{whtr:.3f}" if isinstance(whtr, (int, float)) else "Not available")
-   r3.metric("Age at measurement", f"{m.get('Age (completed months)', '—')} months" if m.get("Age (completed months)") is not None else "Not recorded")
+   r2.metric("BMI-for-age z-score", f"{z:.2f} SD" if isinstance(z, (int, float)) else "Not calculated")
+   r3.metric("Approx. percentile", f"{percentile:.1f}th" if isinstance(percentile, (int, float)) else "—")
+   r4.metric("WHO interpretation", category or "—")
 
-   with st.expander("How is raw BMI calculated?", expanded=True):
-       st.latex(r"\mathrm{BMI} = \frac{\mathrm{Weight\ (kg)}}{\mathrm{Height\ (m)}^2}")
-       st.markdown("**Example:** If weight is 20 kg and height is 110 cm (1.10 m):")
-       st.latex(r"\mathrm{BMI} = \frac{20}{1.10^2} = 16.53\;\mathrm{kg/m^2}")
-       st.caption("Height in centimetres is divided by 100 before squaring. The BMI formula produces a raw numerical value; it does not by itself classify a child's growth status.")
+   with st.expander("What is a BMI-for-age z-score, how is it calculated, and why is it important?", expanded=True):
+       st.markdown("A **z-score** expresses how far a child's measurement is above or below the reference median, in standard-deviation units. A value of 0 is near the reference median; +2 is two SD above it; −2 is two SD below it.")
+       st.latex(r"z = \frac{(BMI/M)^L - 1}{L \times S}")
+       st.markdown("**L, M and S** are the WHO age- and sex-specific reference parameters: L adjusts for skewness, M is the median BMI, and S is the coefficient of variation. When L is effectively zero, the logarithmic form is used. WHO's adjusted method is applied beyond ±3 SD.")
+       st.markdown("**Why it matters:** children's BMI changes naturally with age and differs by sex during growth. A raw BMI number or adult BMI cut-off cannot correctly classify a child. The z-score places the child's BMI in the context of the appropriate pediatric growth standard and supports consistent growth review over time.")
+       st.markdown("**What the app does:** it calculates BMI, selects the correct WHO reference (2006 for birth to under 5 years; 2007 for ages 5–19), looks up/interpolates the LMS values, calculates the z-score and percentile, and displays the corresponding age-specific interpretation. It does not diagnose a disease.")
+       st.caption("For under-five children, enter exact age in days when known. If it is left at 0, the app estimates the nearest day from completed months. Exact date of birth and measurement date are preferable for clinical precision.")
 
-   age_saved_months = m.get("Age (completed months)")
-   if age_saved_months is not None and age_saved_months < 60:
-       st.info("**Under-five result:** Raw BMI is shown for calculation transparency only. Do not interpret it using adult BMI categories or use it alone to classify the child. For WHO growth assessment under five, use the appropriate Child Growth Standards (for example, weight-for-length/height) and clinical context.")
-   elif age_saved_months is not None and 60 <= age_saved_months < 120:
-       st.subheader("WHO BMI-for-age interpretation · ages 5–17 years (WHO 2007 reference: 5–19 years)")
-       st.caption("WHO 2007 Growth Reference. Categories are determined by BMI-for-age z-score (SD), not fixed raw BMI values. The z-score must use sex and exact age in completed months.")
-       who_rows = [
-           {"WHO category": "Severe thinness", "BMI-for-age z-score": "< −3 SD"},
-           {"WHO category": "Thinness", "BMI-for-age z-score": "≥ −3 to < −2 SD"},
-           {"WHO category": "No thinness / no overweight threshold crossed", "BMI-for-age z-score": "≥ −2 to ≤ +1 SD"},
-           {"WHO category": "Overweight", "BMI-for-age z-score": "> +1 to ≤ +2 SD"},
-           {"WHO category": "Obesity", "BMI-for-age z-score": "> +2 SD"}
-       ]
-       st.dataframe(pd.DataFrame(who_rows), use_container_width=True, hide_index=True)
-       z = m.get("WHO BMI-for-age z-score")
-       if z is not None and m.get("WHO z-score verified"):
-           if z < -3: category = "Severe thinness"
-           elif z < -2: category = "Thinness"
-           elif z > 2: category = "Obesity"
-           elif z > 1: category = "Overweight"
-           else: category = "No thinness / no overweight threshold crossed"
-           st.success(f"Recorded WHO BMI-for-age category: **{category}** (z-score {z:.2f} SD)")
+   if z is not None:
+       st.markdown(f"**Reference used:** {m.get('WHO reference standard')} · {m.get('WHO reference age')}")
+       lms = m.get("WHO reference LMS", {})
+       st.markdown(f"**LMS parameters:** L = {lms.get('L', '—')}, M = {lms.get('M', '—')}, S = {lms.get('S', '—')}")
+       st.caption(m.get("Length/height conversion", ""))
+       if m.get("Age (completed months)", 0) < 60:
+           st.markdown("**WHO 2006 interpretation for under-five children:** >+1 SD = at risk of overweight; >+2 SD = overweight; >+3 SD = obesity. Values below −2 SD require clinical assessment for low BMI-for-age; below −3 SD is very low. Weight-for-length/height and the child's full growth pattern should also be reviewed clinically.")
        else:
-           st.warning("No verified WHO z-score is recorded. The application will not infer a category from raw BMI.")
-   else:
-       st.info("Enter and save a child's age and measurements to display the appropriate age-based interpretation guidance.")
+           st.markdown("**WHO 2007 interpretation for ages 5–19:** >+1 SD = overweight; >+2 SD = obesity; <−2 SD = thinness; <−3 SD = severe thinness.")
 
    st.caption("Blood pressure is recorded for clinician review only; this prototype does not automatically interpret pediatric BP percentiles. Waist-to-height ratio is descriptive and is not used as a stand-alone pediatric diagnosis.")
+   if m and isinstance(z, (int, float)):
+       st.divider()
+       st.subheader("AI explanation of these results")
+       st.caption("Open the AI Assistant with this case's saved measurements ready for a parent-friendly or clinician-oriented explanation.")
+       if st.button("🤖 Get AI summary in AI Assistant", key="measurement_ai_summary", type="primary", use_container_width=True):
+           st.session_state["ai_source_mode"] = "Measurements & Results"
+           st.session_state["ai_audience_mode"] = "Parent / caregiver explanation"
+           st.session_state["ai_auto_generate"] = True
+           st.session_state["nav_redirect"] = "🤖 AI Assistant"
+           st.rerun()
+
    if m:
        st.subheader("Saved measurement record")
        st.json(m)
@@ -2055,7 +2161,6 @@ elif page == "📏 Measurements & Results":
    st.write(f"Questionnaire: {completed}/{total} items completed")
    st.write("Measurements: " + ("Recorded" if m else "Not recorded"))
    st.download_button("Download current case report (JSON)", data=case_to_json(st.session_state.case), file_name=f"{st.session_state.active_case}_report.json", mime="application/json")
-
 
 elif page == "🔗 Clinical Care Linkage":
 
@@ -2150,200 +2255,84 @@ elif page == "🔗 Clinical Care Linkage":
 
 elif page == "🩺 Doctor Portal":
 
- 
-
    st.title("🩺 Doctor Portal")
-
- 
-
-   st.subheader(f"Case: {st.session_state.active_case}")
-
- 
-
-   st.write("Review the questionnaire, measurements and clinical prompts.")
-   st.caption("AI explains structured information; the clinician independently reviews and decides.")
-   render_case_summary(st.session_state.case, compact=False)
-   st.error("CLINICAL OVERRIDE: do not allow questionnaire completeness, BMI alone or an AI-generated summary to delay assessment when symptoms, abnormal findings, safeguarding concerns or clinician judgement indicate concern.")
-
- 
-
-   with st.expander("Registration"):
-
-       st.json(st.session_state.case.get("registration", {}))
-
- 
-
-   with st.expander("Measurements"):
-
-       st.json(st.session_state.case.get("measurements", {}))
-
- 
-
-   with st.expander("Questionnaire responses"):
-
-       st.json(st.session_state.case.get("questionnaire", {}))
-
- 
-
-   with st.form("doctor_review_form"):
-
- 
-
-       clinician = st.text_input("Clinician name / identifier")
-
- 
-
-       role = st.selectbox(
-
-           "Professional role",
-
-           [
-
-               "Pediatrician",
-
-               "Family physician",
-
-               "Nurse",
-
-               "Dietitian",
-
-               "Research reviewer",
-
-               "Other"
-
-           ]
-
-       )
-
- 
-
-       disposition = st.selectbox(
-
-           "Clinical disposition",
-
-           [
-
-               "Not yet reviewed",
-
-               "Routine follow-up",
-
-               "Further clinical assessment recommended",
-
-               "Urgent assessment advised",
-
-               "No further action documented",
-
-               "Other — specify in notes"
-
-           ]
-
-       )
-
- 
-
-       assessment = st.text_area(
-
-           "Independent clinical assessment",
-
-           height=130
-
-       )
-
- 
-
-       plan = st.text_area(
-
-           "Clinician-directed plan / investigations / advice",
-
-           height=130
-
-       )
-
- 
-
-       followup = st.date_input(
-
-           "Follow-up date",
-
-           value=date.today()
-
-       )
-
- 
-
-       submitted = st.form_submit_button(
-
-           "Save clinical review",
-
-           use_container_width=True
-
-       )
-
- 
-
-   if submitted:
-
- 
-
-       review = {
-
-           "review_date": str(date.today()),
-
-           "clinician": clinician,
-
-           "role": role,
-
-           "disposition": disposition,
-
-           "assessment": assessment,
-
-           "plan": plan,
-
-           "followup_date": str(followup)
-
-       }
-
- 
-
-       save_review(st.session_state.active_case, review)
-
- 
-
-       st.session_state.case["doctor_review"] = review
-
-       save_active()
-
- 
-
-       st.success("Clinical review saved.")
-
- 
+   st.caption("A simple demonstration view: review the key information, record a decision, and save follow-up.")
+   case = st.session_state.case
+   reg = case.get("registration", {})
+   meas = case.get("measurements", {})
+   completed, total = completeness(case)
+   bmi = meas.get("BMI (kg/m²)")
+   zscore = meas.get("WHO BMI-for-age z-score")
+   category = meas.get("WHO BMI-for-age category")
+
+   st.subheader(f"Current case · {st.session_state.active_case}")
+   top = st.columns(4)
+   age_years_display = reg.get("Age (years)", meas.get("Age (years)", "—"))
+   age_months_display = reg.get("Age (additional months)", None)
+   age_label = f"{age_years_display}y {age_months_display}m" if age_months_display is not None else f"{age_years_display} years"
+   top[0].metric("Age", age_label)
+   top[1].metric("Sex", str(reg.get("Sex for growth-reference selection", meas.get("Sex for reference", "—"))))
+   top[2].metric("Questionnaire", f"{completed}/{total}")
+   top[3].metric("Raw BMI", f"{bmi:.2f}" if isinstance(bmi, (int, float)) else "Not recorded")
+   if isinstance(zscore, (int, float)) and meas.get("WHO z-score automatically calculated"):
+       st.success(f"WHO BMI-for-age z-score: **{zscore:.2f} SD** · {category or 'Review category'}")
+   else:
+       st.info("No WHO BMI-for-age z-score is saved yet. Open Measurements & Results to enter age, sex, height and weight for automatic calculation.")
+   st.error("Clinical override: symptoms, abnormal findings, rapid growth change or clinician concern take priority over the questionnaire or automated output.")
+
+   with st.expander("View the key case information", expanded=False):
+       left, right = st.columns(2)
+       with left:
+           st.markdown("**Registration**")
+           st.write({k: v for k, v in reg.items() if v not in (None, "", [])})
+           st.markdown("**Measurements**")
+           st.write({k: v for k, v in meas.items() if v not in (None, "", [])})
+       with right:
+           st.markdown("**Questionnaire overview**")
+           st.dataframe(case_lifestyle_profile(case), use_container_width=True, hide_index=True)
+           st.markdown("**Consent status**")
+           st.write(case.get("consent", {}))
 
    st.divider()
+   st.subheader("Record a clinical review")
+   previous = case.get("doctor_review", {})
+   with st.form("doctor_review_form_simple"):
+       clinician = st.text_input("Clinician name / identifier", value=str(previous.get("clinician", "")))
+       disposition_options = ["Not yet reviewed", "Routine follow-up", "Further clinical assessment recommended", "Urgent assessment advised", "No further action documented"]
+       previous_disposition = previous.get("disposition", "Not yet reviewed")
+       disposition = st.selectbox("Clinical decision", disposition_options, index=disposition_options.index(previous_disposition) if previous_disposition in disposition_options else 0)
+       assessment = st.text_area("Brief clinical notes / plan", value=str(previous.get("assessment", previous.get("plan", ""))), height=100)
+       followup_default = date.today()
+       try:
+           if previous.get("followup_date"):
+               followup_default = date.fromisoformat(str(previous["followup_date"]))
+       except Exception:
+           pass
+       followup = st.date_input("Follow-up date", value=followup_default)
+       submitted = st.form_submit_button("Save clinical review", type="primary", use_container_width=True)
+   if submitted:
+       review = {"review_date": str(date.today()), "clinician": clinician, "role": "Clinician / reviewer", "disposition": disposition,
+                 "assessment": assessment, "plan": assessment, "followup_date": str(followup)}
+       save_review(st.session_state.active_case, review)
+       st.session_state.case["doctor_review"] = review
+       save_active()
+       st.success("Clinical review saved.")
 
-   st.subheader("Review history")
-
- 
-
+   st.divider()
+   st.subheader("Previous reviews")
    history = get_reviews(st.session_state.active_case)
-
- 
-
    if history.empty:
-
-       st.info("No review history has been recorded for this case.")
-
+       st.caption("No previous review has been saved for this case.")
    else:
+       st.dataframe(history[["Review date", "Clinician", "Disposition", "Follow-up date"]], use_container_width=True, hide_index=True)
+   st.caption("AI explains structured information; the clinician independently reviews and decides. This portal is a demonstration and documentation aid, not an automated diagnostic system.")
 
-       st.dataframe(history, use_container_width=True)
-
- 
-
- 
 
 # ============================================================
 
 # 15. THREE-LAYER AI ASSISTANT
+
+
 
 # ============================================================
 
@@ -2358,81 +2347,84 @@ elif page == "🤖 AI Assistant":
  
 
    st.write("Case-specific explanations using structured questionnaire responses and recorded measurements.")
-   st.info("AI explains structured information; clinician decides. AI cannot diagnose, calculate WHO z-scores, prescribe, or override clinical assessment.")
+   st.info("AI explains structured information; clinician decides. AI cannot diagnose, prescribe, recalculate WHO z-scores, or override clinical assessment. WHO z-scores are calculated deterministically in Measurements & Results.")
 
  
 
+   source_mode_options = [
+       "Questionnaire explanation",
+       "Measurements & Results",
+       "Custom question"
+   ]
+   if st.session_state.get("ai_source_mode") not in source_mode_options:
+       st.session_state["ai_source_mode"] = "Questionnaire explanation"
+   if st.session_state.get("ai_audience_mode") not in [
+       "Parent / caregiver explanation", "Clinician-oriented summary"
+   ]:
+       st.session_state["ai_audience_mode"] = "Parent / caregiver explanation"
+
+   source_mode = st.radio(
+       "What should the AI explain?", source_mode_options,
+       horizontal=True, key="ai_source_mode"
+   )
    audience = st.radio(
-
-       "Explanation style",
-
-       [
-
-           "Parent / caregiver explanation",
-
-           "Clinician-oriented summary"
-
-       ],
-
-       horizontal=True
-
+       "Who is this explanation for?",
+       ["Parent / caregiver explanation", "Clinician-oriented summary"],
+       horizontal=True, key="ai_audience_mode"
    )
-
- 
-
-   request = st.text_area(
-
-       "What would you like the assistant to explain?",
-
-       value=(
-
-           "Summarise the reported lifestyle and family context, "
-
-           "identify missing information, and list neutral questions "
-
-           "a clinician may wish to clarify."
-
-       )
-
-   )
-
- 
 
    current_case = st.session_state.case
+   if source_mode == "Questionnaire explanation":
+       st.caption("The AI will use the child's questionnaire responses and relevant registration details.")
+       request_default = (
+           "Explain the questionnaire findings in clear language. Summarise the reported "
+           "lifestyle, family and psychosocial context; identify unanswered or unclear items; "
+           "and suggest practical, non-judgmental topics the family and clinician may discuss."
+       )
+       structured_data = {
+           "case_id": current_case.get("case_id"),
+           "registration": current_case.get("registration", {}),
+           "consent": current_case.get("consent", {}),
+           "questionnaire": current_case.get("questionnaire", {})
+       }
+   elif source_mode == "Measurements & Results":
+       st.caption("The AI will use the saved anthropometry and automatically calculated WHO growth-reference results.")
+       request_default = (
+           "Explain the recorded height, weight, raw BMI, WHO BMI-for-age z-score, percentile "
+           "and interpretation. Explain what the z-score means, what it does and does not show, "
+           "and list appropriate points for clinician review. Do not independently diagnose."
+       )
+       structured_data = {
+           "case_id": current_case.get("case_id"),
+           "registration": current_case.get("registration", {}),
+           "measurements": current_case.get("measurements", {})
+       }
+   else:
+       st.caption("Ask a question about the current case. The assistant can use both questionnaire and measurement information.")
+       request_default = "Answer my question using the structured case information. Clearly separate recorded facts from general explanation."
+       structured_data = current_case
 
- 
+   request = st.text_area(
+       "What would you like the assistant to explain or answer?",
+       value=request_default, key="ai_user_request", height=110
+   )
 
    def make_prompt():
-
- 
-
-       safety = """ You are an educational explanation assistant for KID-METABO. Mandatory safeguards: - Do not diagnose any child. - Do not classify pediatric obesity or metabolic syndrome. - Do not create a risk score. - Do not apply adult BMI cut-offs. - Do not invent BMI-for-age z-scores. - Do not independently interpret pediatric blood pressure. - Do not prescribe medicines, supplements or restrictive diets. - Do not invent missing data. - Structure the answer under: (1) Reported facts, (2) Missing or uncertain information, (3) Neutral clinician-review questions, and (4) Supportive family-friendly explanation. - State clearly that AI explains; clinician decides. Never issue a diagnosis, score, treatment decision or referral decision. - Distinguish reported information from clinical interpretation. - Suggest clinician review where appropriate. - Use respectful, non-stigmatising language. - Protect confidentiality. - Do not claim this research prototype is clinically validated. """
-
- 
-
+       safety = """ You are an educational explanation assistant for KID-METABO. Mandatory safeguards: - Do not diagnose any child. - Do not classify pediatric obesity or metabolic syndrome as a medical diagnosis. - Do not create a risk score or apply adult BMI cut-offs. - Use only the WHO BMI-for-age z-score already calculated and saved in the case record; never invent, estimate or manually alter a missing value. - Do not independently interpret pediatric blood pressure. - Do not prescribe medicines, supplements or restrictive diets. - Do not invent missing data or imply unanswered questions are negative findings. - Distinguish recorded facts, general educational information and points requiring clinical review. - State clearly: AI explains; clinician decides. Never issue a diagnosis, treatment decision or referral decision. - Suggest clinician review where appropriate. - Use respectful, non-stigmatising and age-appropriate language. - Protect confidentiality. Do not claim this research prototype is clinically validated. """
        if audience.startswith("Parent"):
-
-           style = """ Explain in plain, supportive language for a parent or caregiver. Avoid frightening or blaming language. Focus on what was reported, what information is missing, and what questions the family may discuss with a clinician. """
-
+           style = """ Write for a parent or caregiver in plain, reassuring language. Avoid jargon, blame, frightening language and restrictive diet advice. Explain what the recorded information means, what remains uncertain, and what the family may discuss with the child's clinician. Use short headings and practical supportive wording. """
        else:
-
-           style = """ Write a concise structured clinical-support summary. Use headings: 1. Reported information 2. Missing information 3. Potential areas for review 4. Neutral clarification questions 5. Limitations Do not make a diagnosis or independent disposition decision. """
-
- 
-
-       return (
-
-           safety + "\n" + style +
-
-           "\nUSER REQUEST:\n" + request +
-
-           "\n\nSTRUCTURED CASE DATA:\n" +
-
-           json.dumps(current_case, ensure_ascii=False, default=str)
-
-       )
-
- 
+           style = """ Write a concise clinician-oriented structured summary with headings: 1. Recorded information 2. Interpretation / clinical context 3. Missing or uncertain information 4. Points for clinician review 5. Suggested clarification questions 6. Limitations Do not make a diagnosis or independently determine disposition. """
+       if source_mode == "Questionnaire explanation":
+           focus = "Focus only on questionnaire and relevant registration data. Do not infer findings from measurements that are not included."
+       elif source_mode == "Measurements & Results":
+           focus = """Focus on anthropometry and the stored WHO calculation. Explain raw BMI versus BMI-for-age z-score. Explain that WHO LMS uses age- and sex-specific L (skewness), M (median) and S (coefficient of variation) parameters; the app calculates z-score from the selected WHO reference. Explain the clinical value and limitations of a single measurement and the importance of growth trajectory. Do not recalculate or change the stored result. For under-five children, distinguish WHO 2006 standards from WHO 2007 reference for ages 5–19. Do not diagnose from BMI alone."""
+       else:
+           focus = "Answer the user's custom question using only relevant information in the supplied case record and safe general education."
+       return (safety + "\n" + style + "\n" + focus
+               + "\nUSER REQUEST:\n" + request
+               + "\n\nSTRUCTURED CASE DATA:\n"
+               + json.dumps(structured_data, ensure_ascii=False, default=str))
 
    def gemini_response(prompt):
 
@@ -2574,7 +2566,7 @@ elif page == "🤖 AI Assistant":
 
  
 
-       case = st.session_state.case
+       case = structured_data
 
  
 
@@ -2668,7 +2660,8 @@ elif page == "🤖 AI Assistant":
 
  
 
-   if st.button("Generate explanation", use_container_width=True):
+   auto_generate = bool(st.session_state.pop("ai_auto_generate", False))
+   if auto_generate or st.button("Generate explanation", use_container_width=True, type="primary"): 
 
  
 
@@ -3270,7 +3263,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write(""" The application combines the existing 90-item questionnaire (Sections A–I) with the focused PDF-derived question bank. Overlapping questions are mapped to reduce duplicate data entry. The questionnaire is a proposed research instrument and should undergo expert review and cognitive testing before use as a formal research measure. Staff-only measurements should be recorded using standardized procedures. For children under five, the interface calculates raw BMI for transparency only and directs growth assessment to the WHO Child Growth Standards, including weight-for-length or weight-for-height as appropriate. For ages 5–17, raw BMI is calculated and weight-status interpretation follows WHO 2007 BMI-for-age z-score thresholds using exact age in completed months and sex. The reference includes the 5–9-year group and extends through age 19. Adult BMI cut-offs are not applied to children. The current prototype requires a verified WHO z-score to be entered; it does not calculate z-scores automatically. """)
+   st.write(""" The application combines the existing 90-item questionnaire (Sections A–I) with the focused PDF-derived question bank. Overlapping questions are mapped to reduce duplicate data entry. The questionnaire is a proposed research instrument and should undergo expert review and cognitive testing before use as a formal research measure. Staff-only measurements should be recorded using standardized procedures. For children under five, the interface calculates raw BMI for transparency only and directs growth assessment to the WHO Child Growth Standards, including weight-for-length or weight-for-height as appropriate. For ages 5–17, raw BMI is calculated and weight-status interpretation follows WHO 2007 BMI-for-age z-score thresholds using exact age in completed months and sex. The reference includes the 5–9-year group and extends through age 19. Adult BMI cut-offs are not applied to children. The current prototype automatically calculates WHO BMI-for-age z-scores using age- and sex-specific LMS reference tables for the WHO 2006 and WHO 2007 growth standards. Under-five age is approximated from completed months; exact dates are preferable for clinical precision. """)
 
  
 
@@ -3290,6 +3283,8 @@ elif page == "📚 About the Research":
 
  
 
+   st.markdown("**Automatic WHO calculation:** The app uses the WHO 2006 Child Growth Standards for birth to under five and the WHO 2007 Growth Reference for ages 5–19. It selects LMS parameters by age and sex, calculates the z-score and approximate percentile, and applies WHO's adjusted LMS method beyond ±3 SD. The reference tables are downloaded from a public mirror of WHO-maintained `anthro` / `anthroplus` reference data; only public reference data are downloaded, not child measurements. An internet connection is required for the first calculation on a new app instance.")
+
    st.header("Limitations")
 
  
@@ -3300,7 +3295,7 @@ elif page == "📚 About the Research":
 
        "The questionnaire has not yet been validated.",
 
-       "WHO BMI-for-age z-scores are not calculated automatically; a verified age- and sex-specific z-score must be entered for the 5–17-year pathway.",
+       "WHO BMI-for-age z-scores are calculated automatically using age- and sex-specific LMS reference tables; the current prototype uses completed months for age entry and is not a validated medical device.",
        "Under-five raw BMI is not a stand-alone growth-status classification; WHO Child Growth Standards and clinical assessment are required.",
 
        "No pediatric blood-pressure interpretation is implemented.",
