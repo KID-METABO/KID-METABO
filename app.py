@@ -1305,7 +1305,7 @@ PAGES = [
 
    "📏 Measurements & Results",
 
-   "🔗 Clinical Care Linkage",
+   "🌱 METABO-RESET",
 
    "🩺 Doctor Portal",
 
@@ -1823,197 +1823,50 @@ elif page == "📂 Saved Cases":
 
 elif page == "📝 Questionnaire":
 
- 
-
-   st.title("📝 Integrated Questionnaire")
-
- 
-
+   st.title("📝 Quick Lifestyle Questionnaire")
+   st.caption("A short demonstration version: 8 simple questions, designed to complete in about 1–2 minutes.")
    st.write(f"Active case: `{st.session_state.active_case}`")
-
- 
-
-   instrument = st.radio(
-
-       "Questionnaire mode",
-
-       [
-
-           "Full 90-item questionnaire",
-
-           "PDF-derived focused items",
-
-           "Both instruments"
-
-       ],
-
-       horizontal=False
-
-   )
-
- 
-
-   st.caption(
-
-       "The PDF-derived questions are mapped to overlapping full "
-
-       "questionnaire items. Where a mapping exists, the same answer "
-
-       "is used rather than asking the same question twice."
-
-   )
-
- 
-
-   def question_widget(qid, question, section):
-
-       current = answer_value(qid)
-
- 
-
-       value = st.text_area(
-
-           f"{qid}. {question}",
-
-           value=str(current),
-
-           key=f"answer_{qid}",
-
-           height=70
-
-       )
-
- 
-
-       update_answer(qid, question, section, value)
-
- 
-
-   if instrument in [
-
-       "Full 90-item questionnaire",
-
-       "Both instruments"
-
-   ]:
-
- 
-
-       st.subheader("Full questionnaire")
-
- 
-
-       for section, items in FULL_QUESTIONNAIRE.items():
-
- 
-
-           with st.expander(
-
-               f"{section} ({len(items)} items)",
-
-               expanded=False
-
-           ):
-
-               for qid, question in items:
-
-                   question_widget(qid, question, section)
-
- 
-
-   if instrument in [
-
-       "PDF-derived focused items",
-
-       "Both instruments"
-
-   ]:
-
- 
-
-       st.subheader("PDF-derived focused item bank")
-
- 
-
-       for section, items in PDF_QUESTIONNAIRE.items():
-
- 
-
-           with st.expander(section, expanded=False):
-
- 
-
-               for pdf_id, question, mapped_id in items:
-
- 
-
-                   st.markdown(f"**{pdf_id}. {question}**")
-
- 
-
-                   st.caption(
-
-                       f"Mapped to full questionnaire item: {mapped_id}"
-
-                   )
-
- 
-
-                   if "/" in mapped_id:
-
-                       linked = mapped_id.split("/")
-
-                       linked_answers = [
-
-                           answer_value(x.strip()) for x in linked
-
-                       ]
-
-                       st.write(
-
-                           "Linked responses: " +
-
-                           " | ".join(str(x) for x in linked_answers)
-
-                       )
-
-                   else:
-
-                       st.write(
-
-                           answer_value(mapped_id) or
-
-                           "No response entered yet."
-
-                       )
-
- 
-
-   if st.button("Save questionnaire responses", use_container_width=True):
-
+   st.info("This quick version is for demonstration and structured conversation. It is not a diagnostic test and does not generate a risk score.")
+
+   quick_questions = [
+       ("D3", "How many portions of fruit does the child usually eat each day?", ["Choose an answer", "None", "1 portion", "2 portions", "3 or more portions"]),
+       ("D4", "How many portions of vegetables does the child usually eat each day?", ["Choose an answer", "None", "1 portion", "2 portions", "3 or more portions"]),
+       ("D5", "On how many days per week does the child drink sweetened beverages?", ["Choose an answer", "Never", "1–2 days", "3–4 days", "5–7 days"]),
+       ("E1", "On how many days per week is the child active for at least 60 minutes?", ["Choose an answer", "0–1 days", "2–3 days", "4–5 days", "6–7 days"]),
+       ("F1", "How much recreational screen time does the child usually have on a school day?", ["Choose an answer", "Less than 1 hour", "1–2 hours", "2–4 hours", "More than 4 hours"]),
+       ("G3", "Approximately how many hours does the child sleep on a school night?", ["Choose an answer", "Less than 7 hours", "7–8 hours", "8–9 hours", "9–10 hours", "More than 10 hours", "Not sure"]),
+       ("C6", "Does the child often feel unusually thirsty or urinate more often than usual?", ["Choose an answer", "No", "Yes", "Not sure"]),
+       ("H5", "Does the family feel able to make one small healthy-routine change together?", ["Choose an answer", "Yes", "Maybe, with support", "Not at the moment"]),
+   ]
+   for qid, question, options in quick_questions:
+       current = str(answer_value(qid) or "")
+       idx = options.index(current) if current in options else 0
+       selected = st.selectbox(question, options, index=idx, key=f"quick_{qid}")
+       update_answer(qid, question, "Quick demonstration questionnaire", "" if selected == options[0] else selected)
+
+   priority = st.text_input("What is the family's main health priority? (optional)", value=str(st.session_state.case.get("quick_questionnaire_priority", "")), placeholder="e.g. healthier snacks, more active play, better sleep")
+   st.session_state.case["quick_questionnaire_priority"] = priority
+   if st.button("Save quick questionnaire", type="primary", use_container_width=True):
+       st.session_state.case["questionnaire_demo_version"] = "8-item quick demonstration questionnaire"
        save_active()
+       st.success("Quick questionnaire saved to this case.")
 
-       st.success("Questionnaire responses saved.")
+   answered = sum(1 for qid, _, _ in quick_questions if str(answer_value(qid)).strip())
+   st.progress(answered / len(quick_questions))
+   st.caption(f"Completed: {answered} of {len(quick_questions)} quick questions")
 
- 
+   with st.expander("Research questionnaire — full 90-item version (not needed for the 5-minute demonstration)"):
+       st.caption("The full research instrument is retained for research development, expert review and future piloting. Use it when you need the complete data collection instrument.")
+       for section, items in FULL_QUESTIONNAIRE.items():
+           st.markdown(f"**{section} · {len(items)} items**")
+           for qid, question in items:
+               current = answer_value(qid)
+               value = st.text_area(f"{qid}. {question}", value=str(current), key=f"full_answer_{qid}", height=65)
+               update_answer(qid, question, section, value)
+       if st.button("Save full research questionnaire", key="save_full_questionnaire"):
+           save_active()
+           st.success("Full questionnaire responses saved.")
 
-   completed, total = completeness(st.session_state.case)
-
-   st.progress(completed / total if total else 0)
-
-   st.write(f"Completed: {completed} / {total} full questionnaire items")
-
- 
-
- 
-
-# ============================================================
-
-# 12. MEASUREMENTS AND RESULTS
-
-# ============================================================
-
- 
 
 elif page == "📏 Measurements & Results":
 
@@ -2202,96 +2055,79 @@ elif page == "📏 Measurements & Results":
    st.write("Measurements: " + ("Recorded" if m else "Not recorded"))
    st.download_button("Download current case report (JSON)", data=case_to_json(st.session_state.case), file_name=f"{st.session_state.active_case}_report.json", mime="application/json")
 
-elif page == "🔗 Clinical Care Linkage":
+elif page == "🌱 METABO-RESET":
 
- 
+   st.title("🌱 METABO-RESET")
+   st.subheader("Family-centred 12-week healthy-routine planner")
+   st.write("METABO-RESET translates the assessment conversation into small, practical goals agreed with the child and family.")
+   st.info("Proposed family-centred framework for this research prototype — not a validated treatment programme. Goals should be age-appropriate, non-stigmatising and adapted by the treating clinician. Avoid restrictive diets or weight-shaming.")
 
-   st.title("🔗 Clinical Care Linkage")
+   case = st.session_state.case
+   saved_plan = case.get("metabo_reset", {})
+   st.markdown("### 1. Set up the family's plan")
+   with st.form("metabo_reset_setup"):
+       start_date = st.date_input("Plan start date", value=date.fromisoformat(saved_plan.get("start_date", str(date.today()))) if saved_plan.get("start_date") else date.today())
+       main_goal = st.selectbox("Main family priority", ["Build balanced everyday meals", "Increase enjoyable movement", "Improve sleep routine", "Create healthier screen habits", "Build a balanced routine across all areas"], index=["Build balanced everyday meals", "Increase enjoyable movement", "Improve sleep routine", "Create healthier screen habits", "Build a balanced routine across all areas"].index(saved_plan.get("main_goal", "Build a balanced routine across all areas")) if saved_plan.get("main_goal") in ["Build balanced everyday meals", "Increase enjoyable movement", "Improve sleep routine", "Create healthier screen habits", "Build a balanced routine across all areas"] else 4)
+       c1, c2 = st.columns(2)
+       with c1:
+           nutrition_goal = st.selectbox("Nutrition goal", ["Add fruit or vegetables to a daily meal", "Choose water more often", "Establish regular family meals", "Reduce frequent sugary drinks", "Other / discuss with clinician"], index=["Add fruit or vegetables to a daily meal", "Choose water more often", "Establish regular family meals", "Reduce frequent sugary drinks", "Other / discuss with clinician"].index(saved_plan.get("nutrition_goal", "Add fruit or vegetables to a daily meal")) if saved_plan.get("nutrition_goal") in ["Add fruit or vegetables to a daily meal", "Choose water more often", "Establish regular family meals", "Reduce frequent sugary drinks", "Other / discuss with clinician"] else 0)
+           activity_goal = st.selectbox("Movement goal", ["Daily active play or walking", "Try a sport or activity the child enjoys", "Take regular movement breaks", "Plan active family time", "Adapt movement to the child's abilities"], index=["Daily active play or walking", "Try a sport or activity the child enjoys", "Take regular movement breaks", "Plan active family time", "Adapt movement to the child's abilities"].index(saved_plan.get("activity_goal", "Daily active play or walking")) if saved_plan.get("activity_goal") in ["Daily active play or walking", "Try a sport or activity the child enjoys", "Take regular movement breaks", "Plan active family time", "Adapt movement to the child's abilities"] else 0)
+       with c2:
+           sleep_goal = st.selectbox("Sleep goal", ["Keep a consistent bedtime routine", "Create a calm screen-free wind-down", "Review sleep duration and quality", "Discuss snoring or sleep concerns with a clinician"], index=["Keep a consistent bedtime routine", "Create a calm screen-free wind-down", "Review sleep duration and quality", "Discuss snoring or sleep concerns with a clinician"].index(saved_plan.get("sleep_goal", "Keep a consistent bedtime routine")) if saved_plan.get("sleep_goal") in ["Keep a consistent bedtime routine", "Create a calm screen-free wind-down", "Review sleep duration and quality", "Discuss snoring or sleep concerns with a clinician"] else 0)
+           screen_goal = st.selectbox("Screen-time goal", ["Screen-free family meals", "Agree on a family recreational screen routine", "Add movement breaks during long sitting", "Keep devices away during bedtime routine"], index=["Screen-free family meals", "Agree on a family recreational screen routine", "Add movement breaks during long sitting", "Keep devices away during bedtime routine"].index(saved_plan.get("screen_goal", "Screen-free family meals")) if saved_plan.get("screen_goal") in ["Screen-free family meals", "Agree on a family recreational screen routine", "Add movement breaks during long sitting", "Keep devices away during bedtime routine"] else 0)
+       support = st.selectbox("Family support approach", ["Weekly family check-in", "Simple daily tick-list", "Clinician / healthcare-worker follow-up", "School or community support", "Combination of these"], index=["Weekly family check-in", "Simple daily tick-list", "Clinician / healthcare-worker follow-up", "School or community support", "Combination of these"].index(saved_plan.get("support", "Weekly family check-in")) if saved_plan.get("support") in ["Weekly family check-in", "Simple daily tick-list", "Clinician / healthcare-worker follow-up", "School or community support", "Combination of these"] else 0)
+       family_note = st.text_area("One small change the family chooses (optional)", value=str(saved_plan.get("family_note", "")), placeholder="Write the family's own achievable first step.")
+       plan_submitted = st.form_submit_button("Save METABO-RESET plan", type="primary", use_container_width=True)
 
- 
+   if plan_submitted:
+       case["metabo_reset"] = {"start_date": str(start_date), "main_goal": main_goal, "nutrition_goal": nutrition_goal, "activity_goal": activity_goal, "sleep_goal": sleep_goal, "screen_goal": screen_goal, "support": support, "family_note": family_note, "status": "Plan created"}
+       save_active()
+       st.success("METABO-RESET plan saved for this case.")
+       saved_plan = case["metabo_reset"]
 
-   st.write(
+   if saved_plan:
+       st.divider()
+       st.markdown("### 2. Your family's 12-week plan")
+       st.caption(f"Start date: {saved_plan.get('start_date', '—')} · Status: {saved_plan.get('status', 'Plan created')}")
+       st.markdown(f"**Main priority:** {saved_plan.get('main_goal', '—')}")
+       phases = [
+           ("Weeks 1–2 · Start gently", "Discuss the family's priorities, understand current routines and agree on one achievable change."),
+           ("Weeks 3–4 · Nutrition", saved_plan.get("nutrition_goal", "Build a balanced meal routine") + ". Focus on regular meals, water and accessible nutritious foods."),
+           ("Weeks 5–6 · Movement", saved_plan.get("activity_goal", "Enjoyable movement") + ". Choose safe, enjoyable activity suited to the child's age and abilities."),
+           ("Weeks 7–8 · Sleep and screens", saved_plan.get("sleep_goal", "Consistent sleep routine") + "; " + saved_plan.get("screen_goal", "Healthy screen habits") + "."),
+           ("Weeks 9–10 · Combine habits", "Continue the selected nutrition, movement, sleep and screen goals; identify barriers and adjust together."),
+           ("Weeks 11–12 · Review and maintain", "Review what worked, celebrate effort, agree on sustainable next steps and arrange clinical follow-up when appropriate.")
+       ]
+       for heading, detail in phases:
+           with st.expander(heading, expanded=False):
+               st.write(detail)
+       if saved_plan.get("family_note"):
+           st.info("Family-chosen first step: " + saved_plan["family_note"])
+       st.write("**Support approach:** " + saved_plan.get("support", "—"))
 
-       "This module connects reported questionnaire responses "
-
-       "with possible clinical relevance and suggested review."
-
-   )
-
- 
-
-   st.info(
-
-       "A questionnaire response is not a diagnosis. These prompts "
-
-       "do not independently determine clinical disposition."
-
-   )
-
- 
-
-   answers = st.session_state.case.get("questionnaire", {})
-   st.error("CLINICAL OVERRIDE: concerning symptoms, abnormal measurements, rapid growth change or safeguarding concerns require clinical assessment even if other questionnaire responses appear reassuring.")
-   prompts=case_review_prompts(st.session_state.case)
-   st.subheader("Response-linked review prompts")
-   if prompts:
-       st.dataframe(pd.DataFrame(prompts), use_container_width=True, hide_index=True)
+       st.markdown("### 3. Weekly interactive check-in")
+       progress = saved_plan.get("weekly_checkins", {})
+       week_labels = [f"Week {i}" for i in range(1, 13)]
+       selected_weeks = st.multiselect("Mark the weeks completed", week_labels, default=[w for w in week_labels if progress.get(w, {}).get("completed", False)], key=f"reset_weeks_{st.session_state.active_case}")
+       checkin_note = st.text_area("Progress, successes or barriers to discuss", value=str(saved_plan.get("checkin_note", "")), key=f"reset_note_{st.session_state.active_case}", placeholder="e.g. Family enjoyed evening walks; bedtime remains difficult.")
+       if st.button("Save weekly progress", use_container_width=True):
+           saved_plan["weekly_checkins"] = {w: {"completed": w in selected_weeks} for w in week_labels}
+           saved_plan["checkin_note"] = checkin_note
+           saved_plan["status"] = f"{len(selected_weeks)} of 12 weeks checked"
+           case["metabo_reset"] = saved_plan
+           save_active()
+           st.success("METABO-RESET progress saved.")
+           st.rerun()
+       st.progress(len([w for w in week_labels if progress.get(w, {}).get("completed", False)]) / 12)
+       st.caption(f"{sum(1 for w in week_labels if progress.get(w, {}).get('completed', False))} of 12 weeks marked complete")
    else:
-       st.info("No response-linked prompts detected by the display rules. Review every answer; absence of a prompt is not a negative clinical screen.")
+       st.caption("Create a plan above to generate the 12-week schedule and activate progress tracking.")
 
- 
+   st.divider()
+   st.markdown("### Clinical safety and follow-up")
+   st.warning("METABO-RESET does not replace clinical assessment. Concerning symptoms, abnormal findings, rapid growth changes, psychosocial distress or clinician concerns require appropriate clinical review regardless of progress in this plan.")
+   st.caption("This 12-week outline is a proposed demonstration framework; it is not equivalent to a validated or intensive evidence-based treatment programme. Individualise goals and follow-up with the child's clinician.")
 
-   for qid, info in CLINICAL_LINKAGE.items():
-
- 
-
-       answer = answers.get(qid, {}).get("answer", "")
-
- 
-
-       with st.expander(
-
-           f"{qid} — {info[0]}",
-
-           expanded=False
-
-       ):
-
- 
-
-           st.write(f"**Reported answer:** {answer or 'Not recorded'}")
-
-           st.write(f"**Clinical relevance:** {info[1]}")
-
-           st.write(f"**Suggested next step:** {info[2]}")
-
-           st.write(f"**Responsible professional:** {info[3]}")
-
- 
-
-   st.subheader("Clinician disposition")
-
- 
-
-   st.write(
-
-       "The final disposition must be determined by a qualified "
-
-       "healthcare professional after reviewing the child and context."
-
-   )
-
- 
-
- 
-
-# ============================================================
-
-# 14. DOCTOR PORTAL
-
-# ============================================================
-
- 
 
 elif page == "🩺 Doctor Portal":
 
@@ -3425,3 +3261,4 @@ st.caption(
    " • Case: " + st.session_state.active_case
 
 )
+
