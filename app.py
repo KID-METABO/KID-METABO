@@ -3205,7 +3205,6 @@ elif page == "📚 About the Research":
 
  
 
-   st.info("The first 15 case profiles in the Saved Cases library are fictional development scenarios prepared to demonstrate questionnaire mapping and workflow testing; they are not recruited participants or observed clinical data.")
 
    st.header("Research problem")
 
