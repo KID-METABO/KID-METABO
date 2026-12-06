@@ -2117,11 +2117,55 @@ elif page == "📏 Measurements & Results":
    z = m.get("WHO BMI-for-age z-score")
    percentile = m.get("WHO BMI-for-age percentile")
    category = m.get("WHO BMI-for-age category")
-   r1, r2, r3, r4 = st.columns(4)
-   r1.metric("Raw BMI", f"{bmi:.2f} kg/m²" if isinstance(bmi, (int, float)) else "Not calculated")
-   r2.metric("BMI-for-age z-score", f"{z:.2f} SD" if isinstance(z, (int, float)) else "Not calculated")
-   r3.metric("Approx. percentile", f"{percentile:.1f}th" if isinstance(percentile, (int, float)) else "—")
-   r4.metric("WHO interpretation", category or "—")
+   if isinstance(bmi, (int, float)):
+       # Use two-column rows so long labels and values remain readable on
+       # laptop, tablet and mobile layouts (four narrow metric cards clipped text).
+       result_left, result_right = st.columns(2)
+       with result_left:
+           st.metric("Raw BMI", f"{bmi:.2f} kg/m²")
+       with result_right:
+           st.metric("Approximate BMI-for-age percentile", f"{percentile:.1f}th" if isinstance(percentile, (int, float)) else "Not available")
+
+       st.markdown("### BMI-for-age z-score")
+       if isinstance(z, (int, float)):
+           st.markdown(
+               f"""<div style="background:linear-gradient(110deg,#eaf6ff,#f4f0ff);border:1px solid #cbdff2;border-radius:16px;padding:20px 22px;margin:8px 0 14px 0;"> <div style="font-size:14px;font-weight:700;color:#36536d;">WHO BMI-FOR-AGE Z-SCORE</div> <div style="font-size:clamp(34px,5vw,48px);font-weight:900;line-height:1.2;color:#17324d;margin:4px 0;">{z:+.2f} SD</div> <div style="font-size:16px;color:#28445d;">{category or 'WHO category requires review'}</div> </div>""",
+               unsafe_allow_html=True
+           )
+           st.caption("The z-score expresses the child's BMI relative to the WHO age- and sex-specific reference, in standard-deviation units. It is not a diagnosis by itself.")
+       else:
+           st.warning("A WHO BMI-for-age z-score has not been calculated for this saved measurement record.")
+
+       if category:
+           st.info(f"**WHO interpretation:** {category}. Interpret this result alongside the child's growth trajectory, clinical findings and relevant history.")
+
+       with st.expander("View complete calculated results and reference details", expanded=True):
+           result_rows = [
+               ("Raw BMI", f"{bmi:.2f} kg/m²"),
+               ("WHO BMI-for-age z-score", f"{z:+.2f} SD" if isinstance(z, (int, float)) else "Not calculated"),
+               ("Approximate percentile", f"{percentile:.1f}th percentile" if isinstance(percentile, (int, float)) else "Not available"),
+               ("WHO BMI-for-age interpretation", category or "Not available"),
+               ("Age used for reference", f"{m.get('Age (completed months)', '—')} completed months"),
+               ("Sex used for reference", m.get("Sex for reference", "—")),
+               ("Height / length entered", f"{m.get('Height (cm)', '—')} cm"),
+               ("Weight entered", f"{m.get('Weight (kg)', '—')} kg"),
+               ("WHO reference standard", m.get("WHO reference standard", "—")),
+               ("WHO reference age", str(m.get("WHO reference age", "—"))),
+               ("Measurement date", str(m.get("Measurement date", "—"))),
+               ("Measurement method", m.get("Measurement method", "—")),
+           ]
+           lms_detail = m.get("WHO reference LMS", {}) or {}
+           if lms_detail:
+               result_rows.extend([
+                   ("WHO LMS – L (skewness)", str(lms_detail.get("L", "—"))),
+                   ("WHO LMS – M (reference median)", str(lms_detail.get("M", "—"))),
+                   ("WHO LMS – S (coefficient of variation)", str(lms_detail.get("S", "—"))),
+               ])
+           result_rows.append(("Length/height conversion", m.get("Length/height conversion", "No conversion information saved.")))
+           st.table(pd.DataFrame(result_rows, columns=["Calculated result", "Recorded value"]))
+           st.caption("Percentile is an approximation derived from the calculated z-score. WHO reference selection is age- and sex-specific. The displayed category is a growth-reference interpretation, not a diagnosis.")
+   else:
+       st.info("No calculated results to display yet. Enter the child's age, sex, height and weight above, then select **Calculate BMI + WHO z-score and save**.")
 
    with st.expander("What is a BMI-for-age z-score, how is it calculated, and why is it important?", expanded=True):
        st.markdown("A **z-score** expresses how far a child's measurement is above or below the reference median, in standard-deviation units. A value of 0 is near the reference median; +2 is two SD above it; −2 is two SD below it.")
@@ -2131,11 +2175,7 @@ elif page == "📏 Measurements & Results":
        st.markdown("**What the app does:** it calculates BMI, selects the correct WHO reference (2006 for birth to under 5 years; 2007 for ages 5–19), looks up/interpolates the LMS values, calculates the z-score and percentile, and displays the corresponding age-specific interpretation. It does not diagnose a disease.")
        st.caption("For under-five children, enter exact age in days when known. If it is left at 0, the app estimates the nearest day from completed months. Exact date of birth and measurement date are preferable for clinical precision.")
 
-   if z is not None:
-       st.markdown(f"**Reference used:** {m.get('WHO reference standard')} · {m.get('WHO reference age')}")
-       lms = m.get("WHO reference LMS", {})
-       st.markdown(f"**LMS parameters:** L = {lms.get('L', '—')}, M = {lms.get('M', '—')}, S = {lms.get('S', '—')}")
-       st.caption(m.get("Length/height conversion", ""))
+   if isinstance(z, (int, float)):
        if m.get("Age (completed months)", 0) < 60:
            st.markdown("**WHO 2006 interpretation for under-five children:** >+1 SD = at risk of overweight; >+2 SD = overweight; >+3 SD = obesity. Values below −2 SD require clinical assessment for low BMI-for-age; below −3 SD is very low. Weight-for-length/height and the child's full growth pattern should also be reviewed clinically.")
        else:
@@ -3198,6 +3238,7 @@ elif page == "📚 About the Research":
 
  
 
+   st.info("The first 15 case profiles in the Saved Cases library are fictional development scenarios prepared to demonstrate questionnaire mapping and workflow testing; they are not recruited participants or observed clinical data.")
 
    st.header("Research problem")
 
