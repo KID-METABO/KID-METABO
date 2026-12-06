@@ -11,6 +11,9 @@ import os
 import io
 
 import time
+import gzip
+import base64
+import re
 
 from datetime import date, datetime
 
@@ -54,145 +57,7 @@ DB_PATH = os.path.join(
 
  
 
-st.markdown("""
-
-<style>
-
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
-
- 
-
-html, body, [class*="css"] {
-
-   font-family: Nunito, sans-serif;
-
-}
-
- 
-
-.stApp {
-
-   background: linear-gradient(180deg,#f4fbff 0%,#fff9f1 100%);
-
-}
-
- 
-
-h1,h2,h3 {
-
-   color: #17324d;
-
-   font-weight: 900 !important;
-
-}
-
- 
-
-[data-testid="stSidebar"] {
-
-   background: linear-gradient(180deg,#e4f7ff,#f1edff);
-
-}
-
- 
-
-.hero {
-
-   padding: 35px;
-
-   border-radius: 25px;
-
-   color: white;
-
-   background: linear-gradient(120deg,#22577a,#38a3a5,#80cfa9);
-
-   box-shadow: 0 12px 30px #22577a22;
-
-}
-
- 
-
-.hero h1,.hero h2,.hero p {
-
-   color: white !important;
-
-}
-
- 
-
-.hero h1 {
-
-   font-size: clamp(2rem,5vw,3.5rem);
-
-}
-
- 
-
-.feature {
-
-   background: white;
-
-   border: 1px solid #e4edf4;
-
-   border-radius: 18px;
-
-   padding: 18px;
-
-   min-height: 145px;
-
-   box-shadow: 0 5px 16px #1e415a0c;
-
-}
-
- 
-
-.feature h3 {
-
-   font-size: 1.1rem;
-
-}
-
- 
-
-.banner {
-
-   background: #e9f7f5;
-
-   border-left: 5px solid #38a3a5;
-
-   padding: 14px 18px;
-
-   border-radius: 14px;
-
-}
-
- 
-
-.small-note {
-
-   font-size: .9rem;
-
-   color: #536779;
-
-}
-
- 
-
-div[data-testid="stMetric"] {
-
-   background: white;
-
-   padding: 14px;
-
-   border-radius: 14px;
-
-   border: 1px solid #e4edf4;
-
-}
-
-</style>
-
-""", unsafe_allow_html=True)
+st.markdown(""" <style> @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap'); html, body, [class*="css"] { font-family: Nunito, sans-serif; } .stApp { background: linear-gradient(180deg,#f4fbff 0%,#fff9f1 100%); } h1,h2,h3 { color: #17324d; font-weight: 900 !important; } [data-testid="stSidebar"] { background: linear-gradient(180deg,#e4f7ff,#f1edff); } .hero { padding: 35px; border-radius: 25px; color: white; background: linear-gradient(120deg,#22577a,#38a3a5,#80cfa9); box-shadow: 0 12px 30px #22577a22; } .hero h1,.hero h2,.hero p { color: white !important; } .hero h1 { font-size: clamp(2rem,5vw,3.5rem); } .feature { background: white; border: 1px solid #e4edf4; border-radius: 18px; padding: 18px; min-height: 145px; box-shadow: 0 5px 16px #1e415a0c; } .feature h3 { font-size: 1.1rem; } .banner { background: #e9f7f5; border-left: 5px solid #38a3a5; padding: 14px 18px; border-radius: 14px; } .small-note { font-size: .9rem; color: #536779; } div[data-testid="stMetric"] { background: white; padding: 14px; border-radius: 14px; border: 1px solid #e4edf4; } </style> """, unsafe_allow_html=True)
 
  
 
@@ -776,51 +641,29 @@ CLINICAL_LINKAGE = {
 
  
 
+# Embedded 15-case development series, mapped from the supplied DOCX (90 items per case).
+_BUILTIN_CASES_B64 = "H4sIAE5jFWsC/+2d624bOZbHX6XgTwkgwZavcfxh4U7SnWCSniBJY9BYLBpUFSVxXBdNXaxoZgeYd9j9sq83T7LnHNZdlCx3J7Zs/4HFTtquIk+Rh+dG/sz//MeerzL9mwn2Xu69uvz8ZnhwMNob7KV6arI8VblJ4r2X/9j7pLN5Egc6zum5jyqlf+z7ip+61unAW5h85qmpHqr5PE3mqVG59vyZCQPPxPMipxYvp9p7ttQqzZ7vvRwdDPY+66/eJEm9aZos8tkw1RNNzfray3Sofdvx3o86UqGm1z9RV/KTn5PcU1lmprEOvH//63+9bBnnM50b38t8HavUJHvceJ6HOrLybvfKR5EgpUdCFU8L+hp69U08DU02854FOkriakQ8+t84C+Xfz/f+Odjz6XfS1z/2Xtl/elmu8iKrep/PQ+Orcaht/8kkX9DoeZ1WeZCy3//uax7zVPtJGuhg5V2W8m+FzvjhWJlUs6yXI/7/1Y/pnc95ESw9w/NsJvSifKyfBDwD9MULnfJDv/48FCXJ6mm65OYvD3utiUTJxOv0S81F81CXQjeNmqigAaXRD1ROGplfeDF/QOwpPy9USK+FpVrwE9rR/VGv+0/aTwuTRzKipA8mnnZ6rJWAV4CoouHxLPiFYaCvdZjM5eX+SPc7Pl7pmHWVZA+kX6uHXr6cd4bxT+rv6mpGU80jHOf6a+4VGX0/C1KpJXXNanvhpbbJuK3JKqMf08jMVUpfYeaKRaXBc0h40pPwlSzNoJyfsUl5+ZK4rPQtEXnNjg48WbU8H7a/zmuOzk77SkUL/Zq+RlQ41X8rTFp9pqx0+g9rA7zaBrSFqE1Av5+zfj/+LElCaksF2tv3dFBYBSaRaZS7X/YxNZFKlzTQ/I6j8Re9xv8ySzyT1cobT718Rv9NXxH9R6fh32Mb+52f9zp/XxqkRkGkc0Nak14bvWgLUFmslomSNzpKfOFZ7dv/VJA28SIL1Dy3D891HNil0hdrdOBUo1r/+mva/pqVOzXjIteZlycrI1E1RwpWD5qXFfN5kuY0vioy4XI/0gFZo9Cjr86TdLkq2w8jx3wVGRmOcOmF1GZm54FWvB37zqR9WSRN55msBHnowiMjWKrQLKHBnyVh0On8B+m8b/jeJgsvUvHStkIK4RXkO1Nv9EJkoYkTQeomO8IcOjrom7a3tPYVLcAkTKYyMHNRO4/XlBmHrJ6ax3Gsqe+cevDGS3phRsuXBoEGf6Jp3uW78pnKWZqlN1MkWjImi5MvOxL9nHhXcbKIy9lwzoKV8/j2coqIgVHTOGHltrNEptI75J+ONanN7xTm5NsIMzPTmTcOk4Q0PaVhK1LdEyi3EjlEOP2GIpClCqkhnZKNo+cV+YIZTXFo5oZMucnY76dbS3bmlMwPqdO2fKlmE0J6MVMBL5HAJNcq88lVp9ynZs9J+qPqB2lGlklB30Hr3D1v5YTRG7zEdWBXA5mzVizWl3bFGpO09VL2xkka89zQ2ETes7Emc6e9o7PKWPMoan2VPd96cPr2912rt3//6/+y0mMuNM1L2crWba8YUf6Wqc7yyldVWt8MUFCk1uFo/spprGJ/uW1/r0bOiXZZgkbpmqG1zssLk3g6lOGtLDFZ9cBwk/1Jblop9eOCVJQ6yZfk/Uu77p7qVyLv4Yax9/wi5fVCSparKx4TXpE+eRfqTiQzMQ1cYh2Ijbt4HKesr2F3zL4ktNT4MyYmpVfZQNYuoPY3Npx2SOkyyI2Y4qbZ/lcyiQeOWC3J3MZk2kQhre2NFJnmyYQ64HCdYotcDyrVqtOjjugfRDpx1qlm/19HVRdekEiQaGKKpBxyH2+SW1S73zP9iqIP+h5q1viagril/RLq0b/imeAv0l/nEsn1tYHMgo37WIMMZRcmthGkslNk7Pqv9OHCo9E3k2Wr7zR3fMbJGutlYhpuJcbg2pB3JfFIC30Kctpa3frOQdUTfW9cUJwio1qHCtbHbLHWrFh9c/860W21oMyNbPtE65DigSo4IdOX0uJgAeYU2nu81rUdYfu8jK883R/cbBnN8yTKOqZ0zCa5GU+VXdEQkB7TonFIfLZZ4ixmOcKkCEKRUEKEMWUBJDWvPkWanlX2KQu1nt8sYxGTGyNrTwpDOSavPEq0Fg7ZXrhkq01XbYAGJAZ9dyIOSY1NSOELLaorHsRrm3oFZkKBXBHmZezsigFJ1tBEJq/W1W2lPd88kjJybBImHEjQzOt0uhxwCE9enUJ1X/MXlHYnXDZ5UmB07nakZSPbi7jieqxtTUUwO6M6ZIc+Toq8t1zKUa+ixdZayyiMpQ9kmTpyftaNHtJijzjfqte3rLC6jVVZX/fd1p8pcKiiaso9xReqLPfOyJgsSQVN22uRfoqWXk3okY5QJ//+1/+cyiudPl9Ln4cb+lzTC/1fqFmOhBctZ8elx7SB3aCV09D02oitDFwjHY17AdtG6Y5WpVPWLvAbg0ZU1lxOqHicJlwBIafQ0UUSvNPtqHplnxpy9Hz8e3q+1lOds+nP/mj3J39EFQIyTVekflOVDqk/CqxiWSE0IxShdlOLIxr+Y2lkn/2zQ5RT10jQC95ipuN+r2ys1nXcGrSMc/h4Sk+nuk5ZuaBYRD1/Oqqetd1VzzjkPHMkpNab9ObCDs88ZAu6oHQ8bQeb9GGO8Ul8X3HEmK2Zrhe3X0UyPtmAUxw/4SrggCJscttGfkimPGtWjzxLjkn5V7edvfPbSzanbhRHPxmZv2XZrfeM3Yj+qji98Cj8zOY26CT/wYmRfaqbboxIusON0q1Y59akrcglXmSSJhHpGBu5ofyAzDblOywKhcdaLXrzdyl2PSFfs1aG0S1koOTB1xJZRfyfnUHJKDLg9cV6zvZn2hkgejMo/Pz2Q3R4C/EW9C/NSu2LZ8t1SDFhJgFDkfFPyEjPyGzvi5WSUaN1sLS/uTaBTrypivRtRTy6hYjKuoykVBnxHU1tiMs3kspOE/mAxBFhWYFiDmXXi3S8OTSpbA6l5XMWq2VgIuo/l5B/UoTd+PMX+5arv5ONyRFXLWOb63KnV4aSHlGhUOqDNt3g5w0NQBLQIzM1l+jIhuyrKQZvTXHYkok5tDHvPDXXZEioB1uGjzNjyxMugftm/VISNQ6MxCzUxr0u2FkzyomWxHU6TorpjOLNWEuYTCLR9Pm24JmMc1VOKi/SzCOHvJCQKTRXelNEKiW8KhK9qHLVmz5mve3nerXEA+pa0TrktIyUcJZEm6T4kGT5upBk9GJtX+zMWiHAN+vxfEOdN6AAOOBK76yykPTFc5qImWIrxQucRlOldQ3d1Xu/gO+KEw/W6gsnGUWqwoFkvlPOQQdVoD6UGpkOBp6mqUwi44tIOs2k/ELxasaxk4TYlL+HheyGyneQY6Tce6UQWob8Pisc5a5+J3WpFWb1C97cMrpedBbwfLbMyixF+VIc5NFUpOs5G7NJExSfHniRiYt+CXedBX0jsh3eEG3K5sFXE9nVLWIXPmUmhpSqF91kvJfBSXGUBBR25XqYJ8NrM01SmhcrfL/W/Z5TKUm5j2rhVwIdK+jR7cKJIPFWuq4qQFdW7KjMrbX9JHbsNnEg4XpB8+YxvMHic3Qg2zaeJM5TFZu/c4zDijOghknvBtSniSL2Ba1iM2+P+qTgXN5yjR7pZNNc/ZGVRjoEPblxDF1ptNU69tae7NryLhypR53vU5iTkSXof9rW4aKV7dRh3AK368xTkisUF203IcUJSNmxGgbTWwSv6Ff7pGFfneNytm5HqVp8zfamx9k/G441stkhyyvJtPJnUn7sqVPZyrrBWN0PrRXXrC2w8ICM9arB6BZiaeHSqvY5luwYxHm9HUymjEbSTFyrcJu6C/8n11NkO3/AuxxS7RjQCvO5XmSaojFXp2Otg5aPaCbQ7pPp+K/J0hULVdUNh5SrVX8ppPA+FxnMWnFtXNBIH7ErlP5odnktNnXBjgB/UeGVfJC/5KLKtLt6pQFxvrxkVqX7cbTe5JZa0+T5bJhS7bOdKvfW6d8cHznsr91RLBejbWmRpFeOdcjh7qqd/VGk2+AQ4iQe/mEJO+IckzgnG8U52ja3LjgmrTov02ob5lYBf7Z1cmG7XjHrtlGurfOyMRxdkjpRdJiLEszWiSYOQDV6J8UyR67IEehSRsMhzYnLRm12xaVksrQ4CmRt4FBJBSKvnFmQJVin+3aGZQjXGNLDGxXodLv8x86X5IQkiiSFg1bayDLxjmLRq5K0M7XVBO0zx7o2P1uV7KeR0yo4hq+ScZpYm0rRbFytTdt6d0xGL48OOv39JP0d3ra/BStKMW/1xvrZ6evg7OWBq6/+OrlcjdvYocnErWgLjyN3qthGir9rf2yn/xc0/+dlM8/K8nL/kIltj+36c4ekxzdu9+pABolTSRkR+a+qmiFlGC4C0sz0S2acy0g1X2IBR98n2+mmWNLay1I6Tj+VSoVb41i+zNHb6ZabFGUOMEnCMFnUeztVAlNv6vRjPxXYLRmerhv3fVbFezvaLJ7snDVFCV1vApeRbB0btTy2lOOtKakO49xYxngrwhy69hjjJRf6c97XpjxuXISyg8k7N3zobFak+aQQGe3WM2lEI369rVIWNshJU2w6qEouSbo2pr6hxOEQfvP+tLpOTNAE/O1YwQ5VawDH2uddPhv6TDSFeEXcnoP+V3EjYy01JC69ubaEb/sxxytWq1NsZ7WgiU7S1MikJKmdkmKesQWnvKsc4bnKyXZTpJxVS6SsNm2xfqwkJ1soaL1FVu7z+JRLynYka05GeUpYbqbVy4lSwpw3favSVzLVPAsdqX7lWqqZ1DEqVzZSnibSd4egpy5Db7KWXGLYIq5M0dAnKedpndi9vesnH8Rvm1499F1ENpZPB8lzpMqx7EiynQwUf3z5aa6xdJ1AovyyzAJUK6egqKGwqY49J7Gyl2/nd9BknBxgicmnOFDOi9yshK4Mwwr64hblzOskMlLikSMgofoqh6KyqiTPBwFbR1aqOnir7rlFxTNvhK5LgdX64V/RCEpQV20hr37Su9HajWAvUxPJE3wKW7SyYRpXQG2JqzqHw2csQo64F5R52CXvyu16iRFFquLKqYu8O9LvRKzDdcurXErdlNZmjHykdEKaG4g1KuubpH9N8dEtUV3LHVZVNIdAR1v4y0QWZBFbc2kP+lTnDpoosYmeaKjIiUh6yUWL1YR+C2tkpVu1i0aqRn6epJm1OXZhNuvQkak7zriUJ6kzNt9FyNFwFf3YQXevFivUicvykJsOJDMprZfNc8faJrg0Eew1S2fpkOdjZekG5W+H9cnxskWHIOtMYGOGm62Gyi/ytFhVqyVcGBtpsXSUC034tE63kENjlbWt+4SiAyPKaJuaJj0TbeU72y7y432iXtbIduNaHPh42So4VUU6eZ/r1xX1sHXdywr2wlHdrs5GFVl5gCUu946p+aHdOE7mdu9fsjku9dQl/771kFww6y0Lt9bXlqOqXsXXJk1iAXtWJT9fY6mro8IqaMfQVpftfp9dJzJolDckZNRlAXerWbIPZItDWwU1DgnddaBVxzyvYaSFTSzYkdlSO4fkQ07J0so9lwXQFdvxLh7aYpqojvYL3tAyU8Nl+rqdvpB9Tug3PhJvf3t+MCTnRrlOi43psj0MKDFNQ+szZWsYKdncq0aHjRjpMh+hlviYxoK6CxI2WL/Zo4zlj1SufqspqNet/oTV4WOrxjIh5QGj33KThwxsvS0NXnmsrwz5LsjzLJrwgLVXzlSvKxO1Ww7EXVMyIzBKzQNQivmyhmO8//Y6lIuTa+sQGC89y7XIm7JKX7awtIYNGlZsUOvIrBB7dofRgnslkfXPgYPmO7wDmm+0Jc33ASzfLrJ8h2D5ngjLN7pnlu8DSD6QfCD57o3k+5VGb9+bJ1knQSnnoo61Az2lSMjG+JbmMdn9wH6/cgYgKdewFKoG0p7VdpXyLT6S8Pz+EMDusDq3gcEDggd8ejzgj+2l27U2ssfUXfo2L6Of0VfGmTi3BjPpkW4gB0EOghwEOQhyEOQgyMH7IgcPqNt7pge3EeHOCEJ7ehAEIQhCEIQgCEEQgiAEQQiCEAThtyYIN1nRXaAIjzgqPTkHQAiAEAAhAEIAhAAIARACIARACIAQACEAQgCEAAgBEAIgBEAIgBAAIQBCAIQACAEQ7gZA+GcS13rNYSqr2xYPeJZ93vhOy0N+FGlw1WT1FpqtuMHR7+cGP3xTavDQTQ0e3QE1eIg7AB82N3gEbvCJcIOHj/EOwPfJQotbI6OmXCga0EGgg0AHgQ4CHQQ6CHTwjtHBS59imRnbD3a5FaLFj4eFHtgoqLExHItQ5FbQQ5wsGg6pLBhTjQGAQQCDDwwY/Fg2XTUsZwgmZXP7dbzsOBsHqBBQIaDCbpW9fmKm+LiILzm+nDKtHU1spil9MKch5Qdnjd+RRItDg9USAMBDgIcADwEeAjwEeAjwEOAhwEOAhwAPAR4CPAR4CPAQ4CHAQ4CHAA8BHgI8BHgI8BDgIcBDgIcADwEeAjwEeAjwEOAhwEOAhwAPnzp4aA/db6YOXYeVeDOvPFXa/rPoW3GIh7tzf+GRm0Q8/v4k4jmuL3zIGOIxMMSngSGe4/ZCIIhAEIEgAkEEgggEEQjid0YQP1aWxu4hVVrJuVbFHLVvKGwVMMkHzRZqCeYQzCEuKXy0POF7elHakB3I2JaE7ZmGdhBpxc+4VGh337khXskZKMNHd3Wh7N3VmrtQacq5sMtJSBprPYuax7oNs5elWDCGYAzBGIIxBGMIxhCMIRhDMIZgDMEYgjEEYwjGEIwhGEMwhmAMwRiCMQRjCMYQjOFuM4advSJLGfV3gy5Wt544ha73cIEdAjsEdgjsENghsENgh8AOgR0COwR2COzwm2CHXcxwpsZGUKfNGcu2mOH5rtx2eOxmDE++P2P4ApcdPmzK8ASU4dOgDF88xrsOwRmCMwRnuCVnuAl4ugNscFP3d4QEbhIBFCAowKdEAf5kfTV5kr9qX2a5TJUuyOaosGCjXrNVfEib0m2KsWpNIuM6z5ak6VniG9sLxz5gAx8zG/hqhf6aJ3V52pvyLsI+CbyIKbOpw0E/TaS80tRw6H/YFdu3ZH9V/glkEFcQAg58cHBg6Ukm9J5OW3/aqw2Rc8YgO1IdRliGRU4lsTepsHQJskNBMmTLObs7YPBmmgjUIKjB7ZggUIOgBkENghoENQhq8LtTg62NckrcQtYEG3/awzH8XSYMV/44B+BBwIMPAh7k8/5HgAcBDwIeBDwIePBJw4PWF+wMPHgzywh4EPAg4EHAg4AHcUEhSEGQgiAFQQqCFAQpCFIQpCBIQZCCIAXvkxR8T3nlDx/eefutE0zVISV7kGlbHvDF7tw6eOImAk+/PxE4OsC1gw8ZCDwFEPg0gMDRAe4dBA8IHhA8IHhA8IDgAZ84D/gq4UvfGsDvWQ1vDOvWn98j3fexeTPnjXp+dr9pQ2ImGyKzUZRH7FFeFTlPWYD6w42AwPuA990b3vdh9ZlpSOF0PJzwncr8/L2jfa8Ssqi01HP7zc3KUsE1GZFygVW2dk5fpPhQ8f5UUUqS6FhCnmS6FDOMe//uleC7Z3oP5B7IPZB7IPdA7oHcA7mH+/6A7G2F7P3USwlaJQI5k8mxB5egZNdanuUcPuFS585BfAD4APAB4APAB4APAB8APgB8APgA8AHgA8AHgA8AHwA+AHwA+ADwAeADwAeADwAfAD4AfFsCfH+Ss8l+7/yqZAEtx+s6W7UN1FdhMvd/y9+pm+k7uwOm7wjX/D1squ8MVN8TofqOHuM9f++ThRZ/RkZNuUAxgH0A+wD2AewD2AewD2BfR5C3yzlp5TJNDClHtNNcn5Wy/B7r9/RXCijrNvcDXgscVrn3lHYL6mu9bB/cr96MuVgy4RJKw+CUyTBYP7B+YP1wld/98H4z7V9RcjGzed2gMclJbChCkMppXCeArctjuyRg3ROYPzB/YP7A/IH5A/MH5g/MH5g/MH9g/h7tNX0g/ED4gfAD4QfCD4QfCD8QfiD8QPiB8APhB8IPhB8IPxB+IPxA+IHwA+EHwg+EHwg/EH63Ivxm3YOs9oh+/TfHux+/Fdl3tDv39Z252b4X35/tO8d1fQ8Z7HsBsO9pgH3nuK0PUB+gPkB9gPoA9QHqe+JQ32WWzyK1czBfKdYqwMdmPdLxg0H3cB8fGD0wet+C0StNQi0vL0uB9hwHJ8tzCxlQvZtRvc+6UUda8xFnUvUyl4UGCA8QHiA8QHiA8ADhAcIDhAcIDxAeIDxAeIDwAOEBwnsCEN6brzr1DZetquKL0C6kg2lcViGUrc7I9mASXshBKN7TDGhgA/pKmWJShxiQ3naQnrUp5fo2E8/Wn3JtT9eJcb22Z/xu+GNJgPgA8QHiA8QHiA8QHyA+QHyA+ADxAeIDxAeIDxAfID5AfID4APE9KIivPAhmAwWZ2yom6LMLW9F757tyLd8LN7p3fgfX8o1wLd/DpvfOQe89kWv5Ro/xWj4AfAD4APAB4APAB4APAN+tAL5X5KLHqeh1mC13DuT7IsdLyhNutpxRm/baj9gwGRQfKD5QfI+c4vuVC35RUr7funSvKT2b8pdyhAwEHwg+EHwg+EDwgeADwQeCDwQfCD4QfCD4QPBtQ/BxFl2lpVKbUymrxkXrL6XwToMWDGhSxPXGuE3Bdo76+ySFolroBl9TErFIDs9beIHip9hKzVc2CUEGggwEGfiNyMAPZSVnUNdu5FBcjeRJSOA4v7c74N/PAipWFqXuaX+91N8ZBLysB3LQupuvbrbepJfyR6pn1laXB2G0igD/Af4D/Af4D/Af4D/Af4D/AP8B/gP8B/gP8B/gP8B/gP8A/wH+e7jwX++4q4T/juNkW1/dN9qdq/vOnfzf6OAO+L9j3N33gOm/0QHovydC/x0/vsv73icLLe4r4W3bJeA/wH+A/wD/Af4D/Af47wb47wsv1VHzCbtG/72LsyK0FjZV8+UFeb5cmZATx1gOe4+XjfArhxfAAIIBBAP4+BhAkrUF/t1e2jsDAF9XpkngAf7r9bHdlKcY/dpkDc68znbdLQd4GdZb48v9ZollxXRaxvVeVGS5BbIpfCEDUR8k61hhJjRjk7MWLufJNFz6OjIUc5hezRMAIQBCAIQACAEQAiAEQAiAEAAhAEIAhLgCEFcAAvQD6PeoQL8vtGYryK9jC+f1PrH71CCu+Ft7xV939TasHy8ZUHyg+EDxgeIDxQeKDxQfKD5QfKD4QPGB4gPFB4oPFB8oPlB8oPge8BV+AZ+t9qWY1vn75MPWodju2datib7jHbnPj5TIyfON7oDnO8F9fg+b6BuB6HsiRN/JY7zP7xdyKGD6wPSB6duG6fuVRm/fmydZJyEp56KOrQM9TbXN78ogyWT3AwHKHT6SYg1LoWps7VltWim/4iMIz+8PFOwOq3PbF9QgqMEnSg0e7i412ILubKheYyuyhE1to9Jyy2DD9VbAB4EP3jM+eJldlftv8yRc0ltqn/8RmDmFhhfNHmzc7BkAH3wM+OBDuT/wTyLkl8PXL1uFuFC+qPQQHLwPrKeuLbMc95G6bFOPd9X5AQneNSTI56LvGRTcRoQ7gwWP+Zw4YEHAgoAFAQsCFgQsCFgQsCBgwW8OC26yogAGAQwCGAQwCGDwaQCDNxN6dwoM2hIAgEEAgwAGAQwCGAQwCGAQwCCAQQCDAAYBDAIYBDAIYBDAIIDBBw8MHt4eGDzZmSsARyM3Mnh4B8jgEa4AfMjA4CGAwScCDB7hCkDggsAFgQsCFwQuCFwQuOD3xgXf0tomkWPZLd01VvCSIuNZLeC1Lr+lDQ/a0yoVOghEEIggbhgEIghE8DaI4C8ZFwpSVj2y3pOJxJU0rlpKBO3i30WrNSlwik3TXylAYJnqWFRa4CsVAQsCFgQsCFgQsCBgQcCCgAUBCwIWBCwIWBCwIGBBwIKABQELAhYELAhYELAgYEHAgoAFAQsCFgQsCFgQsCBgQcCCgAUBCwIWBCwIWLCBBV854EASgbLA1PjerHWcdWtG8GhXLhU8dBOCR3dACB7iUsGHzQgegRF8Iozg4WO8VBCUIChBUIKgBEEJghIEJbhrlODrZSb6qCOjdo4S/MIHAaImTAcTCCYQTCCYQDCBf4AJ/GRNk41CyDTT8Gft8nnl7bt/sEty0ry2x2LHyvQRGCAwQGCAwACBAQIDBAYIDBAYIDBAYIDAAIEBAgMEBggMEBggMEBggMAAgQECAwQGCAwQGCAwQGCAwACBAQIDBAYIDBAYIDBAYIDAADdggEHrlOrW8N/h7lwQeOTG/46/P/53hvsBHzL7dwz272mwf2eP73rAj6mJVFo5fnB/4P7A/a3l/jYBSHeA8W3q/o4QvU0igMoDlfeUqLzPCSVA4X5ZIBsrLoynF3YrNTdTzhT/Lps6ZTVGYiB5Z1gdXGzVEe+T4JPjI+UpNlvuqJ1A7XFsNA2aDzQfaD7QfKD5bkPzfdaNHtJijzjjqtd3F+G7O1SPD/QcbWQswOuB19uOxgGvB14PvB54PfB64PW+O6/3Z9aa1smSMkLNOpvOclalTIvLrSzp5Q5Ivi0Ww3fh+bboF1Tfw6f6jkD0gegD0QeiD0Tfkyb6bP1mZ4i+mwFDEH0g+kD0gegD0QeiD0QfiD4QfSD6QPQ9FKKPh4931kyWi2Jc1G/bYwbl+SfQffU9LVJ6pDCmHZ7zALcL12U9/I4Av8vWfLN0TT2+OZtWtX1hnZ03DlWkwf2B+wP3B+7PGjUTy9ey1WdFNWlVsZWFtC36d7Yr1/4du7m/kzu49u8U1/49bPTvBOjfE7n27/QxXvv3C/kPXPsH/A/4H/A/4H/A/4D/bY//fcyWpKa2aLJvC6nDSjXLSh0XzmeUYVa1FDuIQ1I8kiu4NhTll14GICBAQICAAAEBAj5qEPCHJFgOTcQpTGDKPTuOsusTyNd6WJEGKo1FgyjLzWobVpamXZ6kjAU2ORLc+neHFOE9E4SgB0EPgh4EPQh6EPTgbenBTyVQJ+MobZVD1YBVTRsXVVyW1WdpbCDEG33uYATXAeI6QICDAAcBDgIcBDgIcBDgIMBBgIMABwEOAhwEOAhw8J7BwS9MGMTTfX6lnoG6hybRs9WNaq9fzuyXmzoPCCysldfKkLV7Cgotxo8b4T1j28m9g4Zv7MP2N2WdqBp5F7UF+rBXcH0TJaXRWOgwtLohx3QZYXNd9XXf4OFn20uz9PTXecjuX4zN38ig2F3e9hmfBwEk8qoK5RxS/2RY/8+12eo6z9C0UNWfNkty3toBp4ibB3HzIAhEEIggEB89gXgZ8NFwX2p37PzHNx+p8lxHqra+ofB0d24oPNn753/9P1r50cI2SQMA"
+
+def builtin_case_series():
+    return json.loads(gzip.decompress(base64.b64decode(_BUILTIN_CASES_B64)).decode("utf-8"))
+
+def next_case_id():
+    ids = [x.get("case_id", "") for x in get_all_cases()]
+    nums = []
+    for cid in ids:
+        match = re.fullmatch(r"CASE-(\d+)", str(cid))
+        if match:
+            nums.append(int(match.group(1)))
+    return f"CASE-{max(nums, default=0)+1:03d}"
+
+
 def db():
 
    conn = sqlite3.connect(DB_PATH, timeout=30)
 
-   conn.execute("""
+   conn.execute(""" CREATE TABLE IF NOT EXISTS cases ( case_id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL ) """)
 
-       CREATE TABLE IF NOT EXISTS cases (
-
-           case_id TEXT PRIMARY KEY,
-
-           payload TEXT NOT NULL,
-
-           updated_at TEXT NOT NULL
-
-       )
-
-   """)
-
-   conn.execute("""
-
-       CREATE TABLE IF NOT EXISTS reviews (
-
-           id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-           case_id TEXT NOT NULL,
-
-           review_date TEXT,
-
-           clinician TEXT,
-
-           role TEXT,
-
-           disposition TEXT,
-
-           assessment TEXT,
-
-           plan TEXT,
-
-           followup_date TEXT,
-
-           created_at TEXT
-
-       )
-
-   """)
+   conn.execute(""" CREATE TABLE IF NOT EXISTS reviews ( id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL, review_date TEXT, clinician TEXT, role TEXT, disposition TEXT, assessment TEXT, plan TEXT, followup_date TEXT, created_at TEXT ) """)
 
    conn.commit()
 
@@ -834,19 +677,7 @@ def save_case(case):
 
    with db() as conn:
 
-       conn.execute("""
-
-           INSERT INTO cases(case_id,payload,updated_at)
-
-           VALUES(?,?,?)
-
-           ON CONFLICT(case_id) DO UPDATE SET
-
-           payload=excluded.payload,
-
-           updated_at=excluded.updated_at
-
-       """, (
+       conn.execute(""" INSERT INTO cases(case_id,payload,updated_at) VALUES(?,?,?) ON CONFLICT(case_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at """, (
 
            case["case_id"],
 
@@ -894,21 +725,22 @@ def get_all_cases():
 
  
 
+def seed_builtin_cases():
+   """Insert the 15 supplied development profiles without overwriting existing records."""
+   existing = {x.get("case_id") for x in get_all_cases()}
+   added = 0
+   for case in builtin_case_series():
+       if case.get("case_id") not in existing:
+           save_case(case)
+           added += 1
+   return added
+
+
 def save_review(case_id, review):
 
    with db() as conn:
 
-       conn.execute("""
-
-           INSERT INTO reviews(
-
-               case_id,review_date,clinician,role,disposition,
-
-               assessment,plan,followup_date,created_at
-
-           ) VALUES(?,?,?,?,?,?,?,?,?)
-
-       """, (
+       conn.execute(""" INSERT INTO reviews( case_id,review_date,clinician,role,disposition, assessment,plan,followup_date,created_at ) VALUES(?,?,?,?,?,?,?,?,?) """, (
 
            case_id,
 
@@ -938,17 +770,7 @@ def get_reviews(case_id):
 
    with db() as conn:
 
-       rows = conn.execute("""
-
-           SELECT review_date,clinician,role,disposition,
-
-           assessment,plan,followup_date,created_at
-
-           FROM reviews WHERE case_id=?
-
-           ORDER BY id DESC
-
-       """, (case_id,)).fetchall()
+       rows = conn.execute(""" SELECT review_date,clinician,role,disposition, assessment,plan,followup_date,created_at FROM reviews WHERE case_id=? ORDER BY id DESC """, (case_id,)).fetchall()
 
  
 
@@ -973,6 +795,9 @@ def get_reviews(case_id):
 # ============================================================
 
  
+
+seed_builtin_cases()
+
 
 def blank_answers():
 
@@ -1018,7 +843,7 @@ def new_case(case_id):
 
 if "active_case" not in st.session_state:
 
-   st.session_state.active_case = "CASE-001"
+   st.session_state.active_case = next_case_id()
 
  
 
@@ -1184,6 +1009,82 @@ def completeness(case):
 
  
 
+
+def case_lifestyle_profile(case):
+    """Show item completeness by questionnaire domain; this is not a risk score."""
+    answers = case.get("questionnaire", {})
+    domains = [
+        ("Child and respondent details", "A"),
+        ("Household and family history", "B"),
+        ("Health and medical history", "C"),
+        ("Diet and eating patterns", "D"),
+        ("Physical activity", "E"),
+        ("Sedentary behaviour and screens", "F"),
+        ("Sleep", "G"),
+        ("Wellbeing and social experience", "H"),
+        ("Home, school and access", "I"),
+    ]
+    rows=[]
+    for label, prefix in domains:
+        items=[v for k,v in answers.items() if str(k).startswith(prefix)]
+        done=sum(1 for v in items if str(v.get("answer", "")).strip())
+        rows.append({"Domain":label,"Completed":done,"Items":len(items),"Completion":f"{(100*done/len(items)):.0f}%" if items else "—"})
+    return pd.DataFrame(rows)
+
+
+def case_review_prompts(case):
+    """Return response-linked prompts for human review; never a diagnostic classifier."""
+    answers=case.get("questionnaire", {})
+    prompts=[]
+    # The app's predefined clinical linkage catalogue is the authoritative list.
+    for qid, info in CLINICAL_LINKAGE.items():
+        answer=str(answers.get(qid, {}).get("answer", "")).strip()
+        if not answer:
+            continue
+        low=answer.lower()
+        negative=(low.startswith("no") or "not reported" in low or "never" in low or "none" in low)
+        # Keep sensitive and symptom questions visible for review even when the answer is uncertain.
+        positive_terms=("yes", "often", "sometimes", "reported", "limited", "difficult", "barrier", "not consistently", "to be confirmed", "verify", "unknown", "not known", "avoid")
+        if not negative and any(term in low for term in positive_terms):
+            prompts.append({"Item":qid,"Topic":info[0],"Reported response":answer,"Review note":info[1]})
+    return prompts
+
+
+def render_case_summary(case, compact=False):
+    reg=case.get("registration", {})
+    consent=case.get("consent", {})
+    meas=case.get("measurements", {})
+    completed,total=completeness(case)
+    review=case.get("doctor_review", {})
+    c1,c2,c3,c4=st.columns(4)
+    c1.metric("Case ID", case.get("case_id", "—"))
+    c2.metric("Age", f"{reg.get('Age (years)', '—')} years")
+    c3.metric("Questionnaire", f"{completed}/{total}")
+    c4.metric("Clinician review", "Recorded" if review else "Pending")
+    st.caption("Respondent: " + str(reg.get("Respondent", "Not recorded")) + " · Sex for growth reference: " + str(reg.get("Sex for growth-reference selection", "Not recorded")))
+    st.caption("Consent: " + str(consent.get("Consent status", "Not recorded")) + " · Assent: " + str(consent.get("Assent status", "Not recorded")))
+    if meas:
+        bmi=meas.get("BMI (kg/m²)")
+        st.write("**Measurements snapshot**")
+        a,b,c=st.columns(3)
+        a.metric("Raw BMI", f"{bmi:.2f} kg/m²" if isinstance(bmi,(int,float)) else "Not recorded")
+        a2=meas.get("WHO BMI-for-age z-score")
+        b.metric("WHO BMI-for-age z-score", f"{a2:.2f}" if isinstance(a2,(int,float)) and meas.get("WHO z-score verified") else "Not verified")
+        c.metric("BP", (str(meas.get("Systolic BP (mmHg)")) + "/" + str(meas.get("Diastolic BP (mmHg)"))) if meas.get("Systolic BP (mmHg)") and meas.get("Diastolic BP (mmHg)") else "Not recorded")
+    else:
+        st.caption("No anthropometric measurements have been recorded for this case.")
+    prompts=case_review_prompts(case)
+    if prompts:
+        st.warning(f"{len(prompts)} response-linked review prompt(s) require human review. These are not diagnoses or automated disposition decisions.")
+        if not compact:
+            st.dataframe(pd.DataFrame(prompts), use_container_width=True, hide_index=True)
+    else:
+        st.info("No response-linked prompts were detected by the simple display rules. This does not exclude clinical concerns; review the full history and examine the child as appropriate.")
+    if not compact:
+        st.markdown("**Lifestyle / questionnaire domain completeness — not a risk score**")
+        st.dataframe(case_lifestyle_profile(case), use_container_width=True, hide_index=True)
+
+
 def flatten_case(case):
 
    row = {
@@ -1305,6 +1206,7 @@ PAGES = [
    "🧭 Working Algorithm",
 
    "🪪 Case Registration",
+   "📂 Saved Cases",
 
    "📝 Questionnaire",
 
@@ -1327,6 +1229,7 @@ PAGES = [
 st.sidebar.markdown("## 👶🏻 KID-METABO SMART")
 
 st.sidebar.caption("Pediatric metabolic-health research framework")
+st.sidebar.caption("AI explanations support review; they do not make clinical decisions.")
 
  
 
@@ -1372,25 +1275,7 @@ if page == "🏡 Home":
 
  
 
-   st.markdown("""
-
-   <div class="hero">
-
-     <h1>👶🏻 KID-METABO SMART</h1>
-
-     <h2>Small steps. Stronger futures.</h2>
-
-     <p>
-
-     An AI-assisted digital framework for pediatric metabolic-risk
-
-     screening and personalized family guidance in Kazakhstan.
-
-     </p>
-
-   </div>
-
-   """, unsafe_allow_html=True)
+   st.markdown(""" <div class="hero"> <h1>👶🏻 KID-METABO SMART</h1> <h2>Small steps. Stronger futures.</h2> <p> An AI-assisted digital framework for pediatric metabolic-risk screening and personalized family guidance in Kazakhstan. </p> </div> """, unsafe_allow_html=True)
 
  
 
@@ -1424,19 +1309,7 @@ if page == "🏡 Home":
 
            st.markdown(
 
-               f"""
-
-               <div class="feature">
-
-               <h2>{card[0]}</h2>
-
-               <h3>{card[1]}</h3>
-
-               <p>{card[2]}</p>
-
-               </div>
-
-               """,
+               f""" <div class="feature"> <h2>{card[0]}</h2> <h3>{card[1]}</h3> <p>{card[2]}</p> </div> """,
 
                unsafe_allow_html=True
 
@@ -1446,25 +1319,26 @@ if page == "🏡 Home":
 
    st.divider()
 
+   st.subheader("Case Summary Dashboard")
+   render_case_summary(st.session_state.case, compact=True)
+   st.markdown("**Lifestyle domain completeness**")
+   st.dataframe(case_lifestyle_profile(st.session_state.case), use_container_width=True, hide_index=True)
+   st.error("CLINICAL OVERRIDE: concerning symptoms, abnormal measurements, rapid growth change, safeguarding concerns or clinician concern require appropriate assessment regardless of questionnaire responses or AI output.")
+   st.caption("AI explains structured information; the clinician reviews, interprets and decides.")
+
+   st.divider()
+
    st.subheader("Platform overview")
 
  
 
-   st.write("""
-
-   KID-METABO SMART is designed to connect parent-assisted
-
-   questionnaire information, pediatric measurements, transparent
-
-   calculations, clinical review and family-centred guidance.
-
-   """)
+   st.write(""" KID-METABO SMART is designed to connect parent-assisted questionnaire information, pediatric measurements, transparent calculations, clinical review and family-centred guidance. """)
 
  
 
    a, b, c = st.columns(3)
 
-   a.metric("Questionnaire items", "90 + mapped PDF items")
+   a.metric("Questionnaire items", "90 core items")
 
    b.metric("Age range", "5–17 years")
 
@@ -1554,6 +1428,10 @@ elif page == "🧭 Working Algorithm":
 
  
 
+   st.subheader("Workflow at a glance")
+   st.markdown("<div style='padding:16px;border:1px solid #8a9aa9;border-radius:12px;text-align:center;font-weight:600;line-height:2'>CONSENT & ELIGIBILITY → QUESTIONNAIRE → STANDARDIZED MEASUREMENTS<br>↓<br>DATA QUALITY → CLINICIAN REVIEW → APPROPRIATE CARE PATHWAY<br>↓<br>FAMILY-CENTRED PLAN → FOLLOW-UP → EVALUATION</div>", unsafe_allow_html=True)
+   st.error("CLINICAL OVERRIDE: symptoms, abnormal measurements, rapid growth change, safeguarding concerns or clinician concern take priority over questionnaire patterns and automated summaries.")
+
    for title, description in steps:
 
        with st.container(border=True):
@@ -1595,6 +1473,11 @@ elif page == "🪪 Case Registration":
    current = st.session_state.case
 
    registration = current.get("registration", {})
+   st.caption(f"Current workspace: {st.session_state.active_case} · next available ID: {next_case_id()}")
+   if st.button(f"Start a new case ({next_case_id()})", key="new_case_from_registration"):
+       cid = next_case_id()
+       set_active_case(cid)
+       st.rerun()
 
    consent = current.get("consent", {})
 
@@ -1626,26 +1509,29 @@ elif page == "🪪 Case Registration":
 
  
 
-       age = st.number_input(
-
-           "Child age (years)",
-
-           min_value=5,
-
-           max_value=17,
-
-           value=int(registration.get("Age (years)", 5))
-
-       )
+       age_col1, age_col2 = st.columns(2)
+       with age_col1:
+           age = st.number_input(
+               "Child age (completed years)",
+               min_value=5, max_value=17,
+               value=int(registration.get("Age (years)", 5))
+           )
+       with age_col2:
+           age_months = st.number_input(
+               "Additional completed months (0–11)",
+               min_value=0, max_value=11,
+               value=int(registration.get("Age (additional months)", 0)),
+               help="Record exact age in completed months for growth-reference lookup. The WHO z-score is still calculated externally."
+           )
 
  
 
+       sex_options = ["Female","Male","Not recorded / requires review"]
+       current_sex = registration.get("Sex for growth-reference selection", "Female")
        sex = st.selectbox(
-
            "Sex variable for selected growth reference",
-
-           ["Female","Male","Not recorded / requires review"]
-
+           sex_options,
+           index=sex_options.index(current_sex) if current_sex in sex_options else 0
        )
 
  
@@ -1755,6 +1641,8 @@ elif page == "🪪 Case Registration":
                "Respondent": respondent,
 
                "Age (years)": int(age),
+               "Age (additional months)": int(age_months),
+               "Age (completed months)": int(age) * 12 + int(age_months),
 
                "Sex for growth-reference selection": sex,
 
@@ -1809,6 +1697,58 @@ elif page == "🪪 Case Registration":
 # ============================================================
 
  
+
+elif page == "📂 Saved Cases":
+
+   st.title("📂 Saved Cases")
+   st.caption("Case library · mapped questionnaire responses · clinician-review workspace")
+   all_cases = sorted(get_all_cases(), key=lambda x: x.get("case_id", ""))
+   development_cases = [x for x in all_cases if x.get("data_status") == "Development case profile"]
+   c1, c2, c3 = st.columns(3)
+   c1.metric("Saved case profiles", len(all_cases))
+   c2.metric("Included development profiles", len(development_cases))
+   c3.metric("Next case ID", next_case_id())
+   st.info("Open any case to review its complete mapped questionnaire, measurements (where supplied), and clinician-review workspace. New case IDs continue from CASE-016.")
+   search = st.text_input("Search case ID or scenario", key="saved_case_search")
+   filtered = [x for x in all_cases if search.lower() in (str(x.get("case_id", "")) + " " + str(x.get("scenario_title", "")) + " " + str(x.get("scenario_descriptor", ""))).lower()]
+   if filtered:
+       for record in filtered:
+           cid = record.get("case_id", "")
+           reg = record.get("registration", {})
+           completed, total = completeness(record)
+           with st.expander(f"{cid} · {record.get('scenario_title', 'Case profile')}"):
+               a,b,c = st.columns(3)
+               a.write(f"**Age:** {reg.get('Age (years)', 'Not recorded')} years")
+               b.write(f"**Sex:** {reg.get('Sex for growth-reference selection', 'Not recorded')}")
+               c.write(f"**Questionnaire:** {completed}/{total}")
+               st.write(record.get("scenario_descriptor", ""))
+               st.caption("Scenario profile · questionnaire responses mapped from the supplied case-series document")
+               if record.get("measurements"):
+                   st.write("**Recorded measurement fields:**")
+                   st.json(record.get("measurements", {}))
+               if record.get("doctor_review"):
+                   st.write("**Saved clinician review:**")
+                   st.json(record.get("doctor_review", {}))
+               rows = [{"Item":qid,"Question":v.get("question", ""),"Response":v.get("answer", "")} for qid,v in record.get("questionnaire", {}).items()]
+               st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True, height=300)
+               left,right = st.columns(2)
+               with left:
+                   if st.button(f"Open {cid} in workspace", key=f"open_{cid}", use_container_width=True):
+                       set_active_case(cid)
+                       st.rerun()
+               with right:
+                   st.download_button("Download case JSON", data=case_to_json(record), file_name=f"{cid}.json", mime="application/json", key=f"download_{cid}", use_container_width=True)
+   else:
+       st.warning("No cases match your search.")
+   st.divider()
+   st.subheader("Create the next case")
+   st.write(f"Next available identifier: **{next_case_id()}**")
+   if st.button(f"Create and open {next_case_id()}", type="primary", use_container_width=True):
+       cid = next_case_id()
+       set_active_case(cid)
+       save_active()
+       st.rerun()
+
 
 elif page == "📝 Questionnaire":
 
@@ -2034,7 +1974,7 @@ elif page == "📏 Measurements & Results":
 
                max_value=17.99,
 
-               value=float(m.get("Age (years)", 5.0)),
+               value=float(m.get("Age (years)", st.session_state.case.get("registration", {}).get("Age (years)", 5.0))),
 
                step=0.1
 
@@ -2042,12 +1982,12 @@ elif page == "📏 Measurements & Results":
 
  
 
+           sex_options = ["Female","Male","Not recorded / requires review"]
+           current_sex = m.get("Sex for reference", st.session_state.case.get("registration", {}).get("Sex for growth-reference selection", "Female"))
            sex = st.selectbox(
-
                "Sex for growth-reference selection",
-
-               ["Female","Male","Not recorded / requires review"]
-
+               sex_options,
+               index=sex_options.index(current_sex) if current_sex in sex_options else 0
            )
 
  
@@ -2158,6 +2098,15 @@ elif page == "📏 Measurements & Results":
 
            )
 
+           who_bmi_z = st.number_input(
+               "WHO BMI-for-age z-score (enter from WHO reference / AnthroPlus)",
+               min_value=-5.0, max_value=5.0,
+               value=float(m.get("WHO BMI-for-age z-score", 0.0) or 0.0),
+               step=0.1, format="%.2f",
+               help="This prototype does not derive the WHO z-score from raw BMI. Enter only a z-score calculated with the correct WHO sex-specific reference and exact age in completed months."
+           )
+           who_z_recorded = st.checkbox("WHO z-score has been calculated using the correct age- and sex-specific reference", value=bool(m.get("WHO z-score verified", False)))
+
  
 
        save_measurement = st.form_submit_button(
@@ -2202,7 +2151,9 @@ elif page == "📏 Measurements & Results":
 
                "Entered by": entered_by,
 
-               "Measurement method / notes": measurement_method
+               "Measurement method / notes": measurement_method,
+               "WHO BMI-for-age z-score": who_bmi_z if who_z_recorded else None,
+               "WHO z-score verified": who_z_recorded
 
            }
 
@@ -2272,6 +2223,28 @@ elif page == "📏 Measurements & Results":
 
  
 
+   st.subheader("WHO BMI-for-age interpretation · ages 5–19 years")
+   st.caption("WHO 2007 Growth Reference · ages 5–19 years. Classification is based on BMI-for-age z-score (SD), not raw BMI. Use sex and exact age in completed months when obtaining the z-score from WHO AnthroPlus / WHO reference data.")
+   who_rows = [
+       {"WHO category":"Severe thinness", "BMI-for-age z-score":"< −3 SD"},
+       {"WHO category":"Thinness", "BMI-for-age z-score":"< −2 SD (and ≥ −3 SD)"},
+       {"WHO category":"No thinness / no overweight threshold crossed", "BMI-for-age z-score":"−2 SD to +1 SD inclusive"},
+       {"WHO category":"Overweight", "BMI-for-age z-score":"> +1 SD to +2 SD inclusive"},
+       {"WHO category":"Obesity", "BMI-for-age z-score":"> +2 SD"}
+   ]
+   st.table(pd.DataFrame(who_rows))
+   z = m.get("WHO BMI-for-age z-score")
+   if z is not None and m.get("WHO z-score verified"):
+       if z < -3: category = "Severe thinness"
+       elif z < -2: category = "Thinness"
+       elif z > 2: category = "Obesity"
+       elif z > 1: category = "Overweight"
+       else: category = "Between −2 SD and +1 SD"
+       st.metric("Recorded WHO BMI-for-age category", category)
+   else:
+       st.info("No verified WHO z-score recorded. The app will not infer a child’s category from raw BMI.")
+   st.warning("For children under 5 years, use WHO Child Growth Standards (e.g. weight-for-height/length), not the 5–19 BMI-for-age reference. This page's current measurement workflow is for ages 5–17.")
+
    st.latex(
 
        r"\mathrm{BMI} = "
@@ -2286,19 +2259,7 @@ elif page == "📏 Measurements & Results":
 
  
 
-   st.warning(
-
-       "BMI in children must be interpreted using age- and sex-specific "
-
-       "pediatric growth references. This application does not calculate "
-
-       "WHO BMI-for-age z-scores or assign weight categories. Do not use "
-
-       "adult BMI cut-offs. Blood pressure values are stored but are not "
-
-       "automatically interpreted."
-
-   )
+   st.warning("Raw BMI is displayed for transparency only. Pediatric weight status must be interpreted using the verified age- and sex-specific WHO BMI-for-age z-score and the growth trajectory. Blood pressure is stored but is not automatically interpreted.")
 
  
 
@@ -2375,6 +2336,13 @@ elif page == "🔗 Clinical Care Linkage":
  
 
    answers = st.session_state.case.get("questionnaire", {})
+   st.error("CLINICAL OVERRIDE: concerning symptoms, abnormal measurements, rapid growth change or safeguarding concerns require clinical assessment even if other questionnaire responses appear reassuring.")
+   prompts=case_review_prompts(st.session_state.case)
+   st.subheader("Response-linked review prompts")
+   if prompts:
+       st.dataframe(pd.DataFrame(prompts), use_container_width=True, hide_index=True)
+   else:
+       st.info("No response-linked prompts detected by the display rules. Review every answer; absence of a prompt is not a negative clinical screen.")
 
  
 
@@ -2443,6 +2411,9 @@ elif page == "🩺 Doctor Portal":
  
 
    st.write("Review the questionnaire, measurements and clinical prompts.")
+   st.caption("AI explains structured information; the clinician independently reviews and decides.")
+   render_case_summary(st.session_state.case, compact=False)
+   st.error("CLINICAL OVERRIDE: do not allow questionnaire completeness, BMI alone or an AI-generated summary to delay assessment when symptoms, abnormal findings, safeguarding concerns or clinician judgement indicate concern.")
 
  
 
@@ -2636,13 +2607,8 @@ elif page == "🤖 AI Assistant":
 
  
 
-   st.write(
-
-       "Case-specific explanations using structured questionnaire "
-
-       "responses and recorded measurements."
-
-   )
+   st.write("Case-specific explanations using structured questionnaire responses and recorded measurements.")
+   st.info("AI explains structured information; clinician decides. AI cannot diagnose, calculate WHO z-scores, prescribe, or override clinical assessment.")
 
  
 
@@ -2690,79 +2656,17 @@ elif page == "🤖 AI Assistant":
 
  
 
-       safety = """
-
-You are an educational explanation assistant for KID-METABO SMART.
-
- 
-
-Mandatory safeguards:
-
-- Do not diagnose any child.
-
-- Do not classify pediatric obesity or metabolic syndrome.
-
-- Do not create a risk score.
-
-- Do not apply adult BMI cut-offs.
-
-- Do not invent BMI-for-age z-scores.
-
-- Do not independently interpret pediatric blood pressure.
-
-- Do not prescribe medicines, supplements or restrictive diets.
-
-- Do not invent missing data.
-
-- Distinguish reported information from clinical interpretation.
-
-- Suggest clinician review where appropriate.
-
-- Use respectful, non-stigmatising language.
-
-- Protect confidentiality.
-
-- Do not claim this research prototype is clinically validated.
-
-"""
+       safety = """ You are an educational explanation assistant for KID-METABO SMART. Mandatory safeguards: - Do not diagnose any child. - Do not classify pediatric obesity or metabolic syndrome. - Do not create a risk score. - Do not apply adult BMI cut-offs. - Do not invent BMI-for-age z-scores. - Do not independently interpret pediatric blood pressure. - Do not prescribe medicines, supplements or restrictive diets. - Do not invent missing data. - Structure the answer under: (1) Reported facts, (2) Missing or uncertain information, (3) Neutral clinician-review questions, and (4) Supportive family-friendly explanation. - State clearly that AI explains; clinician decides. Never issue a diagnosis, score, treatment decision or referral decision. - Distinguish reported information from clinical interpretation. - Suggest clinician review where appropriate. - Use respectful, non-stigmatising language. - Protect confidentiality. - Do not claim this research prototype is clinically validated. """
 
  
 
        if audience.startswith("Parent"):
 
-           style = """
-
-Explain in plain, supportive language for a parent or caregiver.
-
-Avoid frightening or blaming language.
-
-Focus on what was reported, what information is missing,
-
-and what questions the family may discuss with a clinician.
-
-"""
+           style = """ Explain in plain, supportive language for a parent or caregiver. Avoid frightening or blaming language. Focus on what was reported, what information is missing, and what questions the family may discuss with a clinician. """
 
        else:
 
-           style = """
-
-Write a concise structured clinical-support summary.
-
-Use headings:
-
-1. Reported information
-
-2. Missing information
-
-3. Potential areas for review
-
-4. Neutral clarification questions
-
-5. Limitations
-
-Do not make a diagnosis or independent disposition decision.
-
-"""
+           style = """ Write a concise structured clinical-support summary. Use headings: 1. Reported information 2. Missing information 3. Potential areas for review 4. Neutral clarification questions 5. Limitations Do not make a diagnosis or independent disposition decision. """
 
  
 
@@ -3116,7 +3020,7 @@ Do not make a diagnosis or independent disposition decision.
 
  
 
-       st.caption("Provider: " + output["provider"])
+       st.caption("AI provider / fallback layer: " + output["provider"] + " · AI explains; clinician decides.")
 
  
 
@@ -3290,6 +3194,9 @@ elif page == "🗂️ Data Manager":
 
    st.divider()
 
+   st.subheader("Deployment persistence check")
+   st.warning("The app uses a local SQLite database. On hosted deployments, local storage may be reset during rebuilds or instance replacement. Before presenting, create a case, save it, refresh/reopen it, and download a JSON backup. Keep a copy of the backup outside the app.")
+   st.divider()
    st.subheader("Export saved records")
 
  
@@ -3544,39 +3451,17 @@ elif page == "📚 About the Research":
 
  
 
-   st.write("""
-
-   **KID-METABO SMART: Development of an AI-Assisted Digital
-
-   Framework for Pediatric Metabolic-Risk Screening and
-
-   Personalized Family Guidance in Kazakhstan.**
-
-   """)
+   st.write(""" **KID-METABO SMART: Development of an AI-Assisted Digital Framework for Pediatric Metabolic-Risk Screening and Personalized Family Guidance in Kazakhstan.** """)
 
  
+
+   st.info("The first 15 case profiles in the Saved Cases library are fictional development scenarios prepared to demonstrate questionnaire mapping and workflow testing; they are not recruited participants or observed clinical data.")
 
    st.header("Research problem")
 
  
 
-   st.write("""
-
-   Pediatric metabolic-health assessment requires consideration
-
-   of growth, family history, lifestyle, sleep, physical activity,
-
-   psychosocial wellbeing and the social environment.
-
- 
-
-   Information is often collected in separate settings. A structured
-
-   digital framework may help organize these domains and connect
-
-   family-reported information with appropriate clinician review.
-
-   """)
+   st.write(""" Pediatric metabolic-health assessment requires consideration of growth, family history, lifestyle, sleep, physical activity, psychosocial wellbeing and the social environment. Information is often collected in separate settings. A structured digital framework may help organize these domains and connect family-reported information with appropriate clinician review. """)
 
  
 
@@ -3584,17 +3469,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write("""
-
-   To develop a culturally adaptable, AI-assisted digital framework
-
-   integrating lifestyle questionnaire findings, standardized
-
-   pediatric anthropometry and clinician-led assessment to support
-
-   personalized family guidance and appropriate clinical referral.
-
-   """)
+   st.write(""" To develop a culturally adaptable, AI-assisted digital framework integrating lifestyle questionnaire findings, standardized pediatric anthropometry and clinician-led assessment to support personalized family guidance and appropriate clinical referral. """)
 
  
 
@@ -3634,27 +3509,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write("""
-
-   Proposed development stages:
-
- 
-
-   1. Instrument review and mapping.
-
-   2. Expert review of questionnaire content.
-
-   3. Cognitive interviews and cultural adaptation.
-
-   4. Digital prototype development.
-
-   5. Feasibility and usability assessment.
-
-   6. Data-quality and workflow evaluation.
-
-   7. Future validation after ethics approval.
-
-   """)
+   st.write(""" Proposed development stages: 1. Instrument review and mapping. 2. Expert review of questionnaire content. 3. Cognitive interviews and cultural adaptation. 4. Digital prototype development. 5. Feasibility and usability assessment. 6. Data-quality and workflow evaluation. 7. Future validation after ethics approval. """)
 
  
 
@@ -3662,31 +3517,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write("""
-
-   The application combines the existing 90-item questionnaire
-
-   (Sections A–I) with the focused PDF-derived question bank.
-
-   Overlapping questions are mapped to reduce duplicate data entry.
-
- 
-
-   The questionnaire is a proposed research instrument and should
-
-   undergo expert review and cognitive testing before use as a
-
-   formal research measure.
-
- 
-
-   Staff-only measurements should be recorded using standardized
-
-   procedures. Pediatric BMI interpretation requires validated
-
-   age- and sex-specific growth references.
-
-   """)
+   st.write(""" The application combines the existing 90-item questionnaire (Sections A–I) with the focused PDF-derived question bank. Overlapping questions are mapped to reduce duplicate data entry. The questionnaire is a proposed research instrument and should undergo expert review and cognitive testing before use as a formal research measure. Staff-only measurements should be recorded using standardized procedures. Pediatric BMI interpretation requires validated age- and sex-specific growth references. """)
 
  
 
@@ -3694,25 +3525,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write("""
-
-   Initial analysis should describe response distributions,
-
-   missingness, feasibility, measurement completeness and domain
-
-   patterns. Do not create arbitrary summed risk scores.
-
- 
-
-   For instrument evaluation, consider expert content review,
-
-   cognitive interviews, test-retest reliability and appropriate
-
-   agreement statistics. Heterogeneous checklist items should not
-
-   automatically be treated as one reflective scale.
-
-   """)
+   st.write(""" Initial analysis should describe response distributions, missingness, feasibility, measurement completeness and domain patterns. Do not create arbitrary summed risk scores. For instrument evaluation, consider expert content review, cognitive interviews, test-retest reliability and appropriate agreement statistics. Heterogeneous checklist items should not automatically be treated as one reflective scale. """)
 
  
 
@@ -3720,25 +3533,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write("""
-
-   Real research involving children requires institutional ethics
-
-   approval, parent or guardian consent, age-appropriate child
-
-   assent where applicable, secure data storage and an approved
-
-   clinical referral pathway.
-
- 
-
-   Use coded identifiers and avoid entering direct personal
-
-   identifiers. Do not upload identifiable child health information
-
-   to external AI providers.
-
-   """)
+   st.write(""" Real research involving children requires institutional ethics approval, parent or guardian consent, age-appropriate child assent where applicable, secure data storage and an approved clinical referral pathway. Use coded identifiers and avoid entering direct personal identifiers. Do not upload identifiable child health information to external AI providers. """)
 
  
 
@@ -3778,17 +3573,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write("""
-
-   Future work may include expert-panel review, cognitive testing,
-
-   Kazakh and Russian adaptation, validated growth-reference
-
-   integration, security assessment, approved data infrastructure,
-
-   feasibility testing and prospective clinical validation.
-
-   """)
+   st.write(""" Future work may include expert-panel review, cognitive testing, Kazakh and Russian adaptation, validated growth-reference integration, security assessment, approved data infrastructure, feasibility testing and prospective clinical validation. """)
 
  
 
@@ -3826,13 +3611,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.info("""
-
-   Research-stage prototype. It is not a validated diagnostic tool,
-
-   medical device or independent clinical decision-maker.
-
-   """)
+   st.info(""" Research-stage prototype. It is not a validated diagnostic tool, medical device or independent clinical decision-maker. """)
 
  
 
