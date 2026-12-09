@@ -16,7 +16,7 @@ import base64
 import re
 import math
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
  
 
@@ -841,6 +841,46 @@ def seed_aksai_portfolio_cases():
 seed_aksai_portfolio_cases()
 
 
+def prepare_case016_demo_record(case):
+   """Prepare a session-local, source-grounded demonstration copy of CASE-016."""
+   prepared = json.loads(json.dumps(case, ensure_ascii=False, default=str))
+   if str(prepared.get("case_id", "")).upper() != "CASE-016":
+       return prepared
+   prepared.setdefault("quick_answers", {})
+   q = prepared.get("questionnaire", {})
+   quick_map = {
+       "D3": "1 portion", "D4": "0–1 portion", "D5": "5–7 days",
+       "E1": "1–2 days", "F1": "2–4 hours", "G3": "7–8 hours",
+       "C6": "No", "H5": "Yes",
+   }
+   for qid, value in quick_map.items():
+       if not prepared["quick_answers"].get(qid) and q.get(qid, {}).get("answer"):
+           prepared["quick_answers"][qid] = value
+   if not prepared.get("metabo_reset"):
+       family_priority = prepared.get("clinical_context", {}).get("Family priority", "")
+       family_change = q.get("I6", {}).get("answer", "")
+       prepared["metabo_reset"] = {
+           "start_date": str(date.today()),
+           "main_goal": "Build a balanced routine across all areas",
+           "nutrition_goal": "Reduce frequent sugary drinks",
+           "activity_goal": "Plan active family time",
+           "sleep_goal": "Review sleep duration and quality",
+           "screen_goal": "Add movement breaks during long sitting",
+           "support": "Combination of these",
+           "family_note": family_priority,
+           "family_goal": family_change,
+           "goal_baseline": "Source questionnaire: sweetened drinks 6 days/week; activity ≥60 minutes on 1 day/week.",
+           "goal_target": "Discuss and confirm a realistic family target; the source preference mentions replacing weekday sweetened drinks and a 20-minute family walk after dinner 4 days/week.",
+           "goal_review_date": str(date.today() + timedelta(days=28)),
+           "goal_progress_status": "Not started",
+           "goal_progress_note": "",
+           "status": "Draft for discussion — family/clinician confirmation pending",
+           "weekly_checkins": {},
+           "demo_draft": True,
+       }
+   return prepared
+
+
 def blank_answers():
 
    return {
@@ -884,22 +924,15 @@ def new_case(case_id):
  
 
 if "active_case" not in st.session_state:
-
-   st.session_state.active_case = next_case_id()
-
- 
+   # Every new public visitor starts from the same preloaded conference demonstration.
+   st.session_state.active_case = "CASE-016" if get_case("CASE-016") else next_case_id()
 
 if "case" not in st.session_state:
-
    existing = get_case(st.session_state.active_case)
-
-   st.session_state.case = existing if existing else new_case(
-
-       st.session_state.active_case
-
-   )
-
- 
+   if existing:
+       st.session_state.case = prepare_case016_demo_record(existing)
+   else:
+       st.session_state.case = new_case(st.session_state.active_case)
 
 if "ai_result" not in st.session_state:
 
@@ -910,34 +943,23 @@ if "ai_result" not in st.session_state:
  
 
 def save_active():
-
    st.session_state.case["case_id"] = st.session_state.active_case
-
+   if st.session_state.active_case == "CASE-016":
+       # Visitor edits remain isolated to that visitor's Streamlit session.
+       st.session_state["case016_session_changes"] = True
+       return
    save_case(st.session_state.case)
 
- 
-
- 
 
 def set_active_case(case_id):
-
    existing = get_case(case_id)
-
    if existing:
-
        st.session_state.active_case = case_id
-
-       st.session_state.case = existing
-
+       st.session_state.case = prepare_case016_demo_record(existing) if str(case_id).upper() == "CASE-016" else existing
    else:
-
        st.session_state.active_case = case_id
-
        st.session_state.case = new_case(case_id)
 
- 
-
- 
 
 # ============================================================
 
@@ -1463,6 +1485,7 @@ if page == "🏡 Home":
 
    st.write("")
    st.subheader("Your case portfolio")
+   st.caption("Conference demonstration: every new visitor opening this website starts with the same preloaded CASE-016 record. Their session changes do not overwrite another visitor's view.")
    k1, k2, k3 = st.columns(3)
    k1.metric("Saved case profiles", saved_count)
    k2.metric("Complete demonstration case", "CASE-016" if demo_case_present else "Not loaded")
@@ -1548,7 +1571,8 @@ elif page == "🎬 CASE-016 Guided Demo":
            return item.get("answer", "Not recorded") if isinstance(item, dict) else str(item)
 
        st.markdown("# 🎬 CASE-016 | Beyond the BMI number")
-       st.caption("Guided presentation mode · use the stages in order · source-derived case information")
+       st.caption("Guided presentation mode · every new website visitor opens the same preloaded CASE-016 · source-derived case information")
+       st.info("Public demonstration mode: CASE-016 is loaded into each visitor's own session. Changes made by one visitor do not overwrite the shared demonstration record for other visitors.")
        st.markdown('<div class="banner"><b>Opening question for the judges</b><br>“Can a child have a BMI-for-age within the reference range and still need a closer look at their metabolic-health context?”</div>', unsafe_allow_html=True)
        st.write("")
        a,b,c = st.columns(3)
@@ -2295,6 +2319,8 @@ elif page == "🌱 METABO-RESET":
 
    if saved_plan:
        st.divider()
+       if saved_plan.get("demo_draft"):
+           st.info("**Preloaded CASE-016 demonstration draft:** based on the family's recorded priority and questionnaire response. This is not a signed-off care plan; clinician and family confirmation remain pending.")
        st.markdown("### 2. Your family's 12-week plan")
        st.caption(f"Start date: {saved_plan.get('start_date', '—')} · Status: {saved_plan.get('status', 'Plan created')}")
        st.markdown(f"**Main priority:** {saved_plan.get('main_goal', '—')}")
@@ -2371,6 +2397,8 @@ elif page == "🩺 Doctor Portal":
    top[3].metric("Raw BMI", f"{bmi:.2f}" if isinstance(bmi, (int, float)) else "Not recorded")
    if isinstance(zscore, (int, float)) and meas.get("WHO z-score automatically calculated"):
        st.success(f"WHO BMI-for-age z-score: **{zscore:.2f} SD** · {category or 'Review category'}")
+   elif isinstance(zscore, (int, float)):
+       st.info(f"Source-reported WHO BMI-for-age z-score: **{zscore:.2f} SD** · verify source measurements and reference before interpretation. This value was not calculated by the app.")
    else:
        st.info("No WHO BMI-for-age z-score is saved yet. Open Measurements & Results to enter age, sex, height and weight for automatic calculation.")
    st.error("Clinical override: symptoms, abnormal findings, rapid growth change or clinician concern take priority over the questionnaire or automated output.")
@@ -2418,10 +2446,15 @@ elif page == "🩺 Doctor Portal":
    if submitted:
        review = {"review_date": str(date.today()), "clinician": clinician, "role": "Clinician / reviewer", "disposition": disposition,
                  "assessment": assessment, "plan": assessment, "followup_date": str(followup)}
-       save_review(st.session_state.active_case, review)
-       st.session_state.case["doctor_review"] = review
-       save_active()
-       st.success("Clinical review saved.")
+       if st.session_state.active_case == "CASE-016":
+           st.session_state.case["doctor_review"] = review
+           st.session_state["case016_session_changes"] = True
+           st.info("This demonstration review is stored only in your current session; it is not added to the shared case record.")
+       else:
+           save_review(st.session_state.active_case, review)
+           st.session_state.case["doctor_review"] = review
+           save_active()
+           st.success("Clinical review saved.")
 
    st.divider()
    st.subheader("Previous reviews")
@@ -3490,4 +3523,5 @@ st.caption(
    "KID-METABO • Pediatric metabolic-health research prototype"
 
    " • Case: " + st.session_state.active_case
+
 )
