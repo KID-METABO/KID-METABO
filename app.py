@@ -817,6 +817,29 @@ def get_reviews(case_id):
 
 seed_builtin_cases()
 
+# Mentor-provided, de-identified Aksai case portfolio (source versioned for safe seeding).
+_AKSAI_PORTFOLIO_B64 = "H4sIAAs7GGsC/+2d624jybHnXyUhYGEJ5kWkRF1Gu2eh6Z6ebrjVPdvq8cBYLBrJqiRZo7rwVFZJTRvH8Nf9vPtlH2Bf4AB+AT+Kn+TEPzKzqngRRTX7Qp1Jw7BbvFRG3iIjIiN+/J9/2QukVh+icO+7vWeX1z+0D3u9vdZersaRLnJZRFm6991f9t4pPc3SUKUFfe4nmdM/RFcEEp+7VbnYl1qEWVAm9IYKD+gJl2Ml9mdK5vpg77sT+7cMwwiPlLFIsrSY4L1T+16QJdNY0bcbb5239q7VRzHKcjHOs7ti0s7VSFHrgRJaxSow8u1dyVhRm+9IGv77Mk5kMdvDt4siVomR++d8KFN68Sd+SE4txTIdl3Ks6M0/yD/Lmwl16l2pdcSfuw4mWRZTyzJU9IYKy0Ba6XVhvtXThfgR7+/9W2svyFLNLf1l75n5Jz5XlJo++CYrRK6CLA+p2SgV5TTOJP49zfJilMVRJv75t/8raCyj0awaSm5ODBUNgKKvaxrOYCJKjc5e6i/bAnXoX0ul8X4qo1yhW5c9/K97mRq9LspwJiIsjGgUmeERQRZCQJnqO5XTh+jfupqqy454NoniUMg0RIN2WYlQFTKKNZq97C+08lwWSmQjMSePsAsGH9mmsaOFxt6pIC+jIuHBpeUTpeOtnn+89HwsUv6GrlanKGbT7cZssNCM+UJoR24Y5cWEv451u007J4srgPbnrcwjOYyxgP61jLCxsGPNBqU/zNYV1dbdqv3TxfYf2qTbNHa20Ngvk0xEulp56VgUE/qbepv8960aOl9o6LVVTNiJZjS5oYi0a34bqbutGusdrlwrU5kXURBN5bZb6vveimErdSnjeCZiOi+0uItoQRQT2sR41v1j931HvMxoDCaZbXEkk4ieQoNRZPmMW1vUFi+zO5HIdGaeTStOlCRiLnpn3Dh0I1qeuOdu1/qi+nhJJ6Gk/ZbF2ZgUYoxhxfhgQ0TDGGtG4cQcKhKswIOHM/rCRMmYhmSaZyNF5w+v32IiC4hKDUqSOxsqHRWz7cQ9fry4LGkYyXGaYTGaqSN1Jfp4dUhHtt5OpsHnkWkSjSdiGGcZLWVamLrM1XZynXxGuUhLxfQglZOuos/LNKOJzWlBTiPS0pHGsZ1vJ+7pSnGDmCRpCp2rmHY4raeJDGHBhVF2K3VQxjKHIIrMQUHrTlYfpGZmWUmdI320nYRL6pQkrJSAGGZ5ipmjQUrEvjVJjk5FbRjeKXWjD7aTYVHTvmqI8M+//T9tj8o7RbNWiJs0u0u3a3BJ26LXY6ULd0y5TUQDDlON+hmWuTlbFMZjnMo02G7bP+utXBurlE69eOuZ4WUsRZyl4zbPTqJCXktk8RqD/n7pnpF0phmI5r7YlK2/ZkZEUObYY9SdQt5gULC1gzwaKvuwKKWRww4sp1NjS2Egx1jO8WwbsVYp9louPpdxyDgh+JBOsGRJbaekG3mxGh2eSFLxoxE1LuR0SoZDoVpuhVWuzTayHq+TlVf1Ymv0FpkY1AdSRFGgyHqbGenJgAtuMNzohfo4ZRNuG9kG96ilKKVxk7zjbyNav9QmqZ+AvK/m2msI33KiUyfSssh54dWWhFn120i6qO+fZ6o55dmoIOU+Uiomg8KZM2SW5bqYQaap1Fpg5yozkubzPI786W1EO10vmk7RYJyVYcyisL0wzJUk8bBnJC1X7dSKjpWabiPM2SphKm1S6YQWtUu2VsbHihxGMRkvtBVuMDy3xusJoxF5jWVcWBP3QXvwYeHO148Ujwz27Qh2Ak2hysezFgxrOp9zicAC9rF5MA1m5dGEkSq2kWvpGDBqLmdpzDSpGEfvMCuLhfVvR9bZg43No8mKpV7hmNpCuOeLx8PblMxja0WT98gHkdSFOCWHckYLKWqeDrTKeK3djOgj90vxvCNe8Jin/BWzLgs6TlJ2Gp7318hwT6v031hBrgx7jrroTipjmLUaASqaVGNx2cMxUclwncH1kLRHy9JKs80hbKsWHUc6fURjHEcILIhwfkXS0z9djONPEeNWjclZI39df1ZZBtssopBU0w0d4mOZt6lxsodS2nRDuEpkdupPl+pk1QiRAOJuotJFAaDG7pOhMZgaTng6pk/nqnJsEf0rk3Vn5UOinq5wZM0hsjBNZrCmMdTrnaQHNC1G6tuni3D2+E3II6Vb8HCCjDwGGqghzvGIXyR1r+vNx5+l00oGN1tM6fnjhZxSixLmjiY9OLMSiH2cOuqjhH8hyKjUU2NKRqQiyBsynzr4dEGXdH5jRpdE5ANplGcJrUFo0ja/QIcB+T6QiuxfJe+2mdxe7xHikFMQKLbFEvw5N1Sa7AnsSmwJ6LPx3LDRN8MyKLYauP4jJL2jfynsg4BP0ULFZFBqNkBKjVfoPJjQCdFlncdjSVtnZt65jUKVibFM1BbSHj1CWmkOqswuLz6x6ohU7kLx44z7kj1krT0o2/F6e8hpL7IFpu4BrBnJ6yZBCnYMRmUcbyHCYK0nhZhmalxhyHETkYfEiy7W6L/xU/D5iAYnC+kjEzllK824BVsItng2XLL3BpuM1Uh1QlShQqOIyWUydqRKs3I8wX2VYrObXFOawkCx4NmwkHZisZO1oKP/jq21OLpRmxq8D/bh/kMDgWk2OOStpI2J+Dytv0mWfL7Gz+5tHCdjw874ciKcr4k1hyqg7Y2JdPqVxmRKMzSRUGxQBLmCrRh+LnH6h/cuKbg5ZS7jFgJr0Rgub8s5IG2OtamwJRSZEVkSBSycyjXHZMi41rDd2AGI0lFc8g0o94iOXfLfP/00/eGRtv/d3OadTmbaekoy4KgiBlLS+i+g5Ea1iX5yKJKI3PZ1ov7QET/ZB5rHwWNkn8U6jCxw/wGbV07pBPoYJTSgiIKhL2VA3lNEq27BkNJTlfJlaZKFZOQVql1k7dtonOU0O5UI2wp89Dh7JczEkggujnRjxE+sc69M12AuGB+HhFxnwm8m7wNHBgwRviwS7N2PZRr9GZYVXIwWdYiWZosEiZIEa60R7NZFTnZBie32uYZ28ODQrnL/zUqFEQDxaENlecIpCTYsQUaXJsWx2LlthT1ZoS3D1cdxkZOgMZ//5n6TTxeOaroGou130ul9N2duW9fXqbSLNeugewQ2A1s4cZUMJhwB3VbE5RvYah9E98aPMG5DtaycthVmk9gS/kTMaJqYCESccXCnRZs0QAgsqsPVtKREqlTYOH7quTUXfyr9Ndt6kyzfQHAgCVd4pKGrVW+Mk7o7SUZqmwWgScdWrqOaW0r0one/CrcLqI5eQMHlKoC+s9f69G8YZiv0ubkntbvXPOkuy9cswhcdca1wfy3zGS0Z+n4EI5yTM0wzNhXmxZpTJ83S9tZifw4ZjzYNIJQINLpv29iBsbidX6I/hzxLB4lpCfdIMG4iWMW0AnXEWTZm4FbKy0eOrJcqhxs/h4SDVRpwvbVgpeUtC0sWCww2nQy5D6S5Uz4t6qiHWR/c7ia6e3PpTzbz7cxssw9M8rET3Gq4yRAUd6zlQiCp6Y4+4IVuLPKPvZWqaMVgO+HHmdHmZK6nTjmk8PvWjOCPJA4EdjkqrHR+7D+26TusunLaaBgmxWObXdyUl8vmKY5cjPbS6crDjvYl1DUr1eYQPFaU4wfvvlXIA4Jvce/5LxfY4eAUQqc0IWujjKtbH2y2WlmHVwf7jM7NmFMr5ANrcHWjJxteB1lPZ5TFcXZX3ZI5v0zoWTItsuSxk/+yt755vkysIy2quuS21vV04SiNXOqUUSwuwel+qV52xC8qjoeKRxDbMQsi2HUfoX85GQ9i9lfd0aYzXKsUSAghx3RY0jQYpzlBqt2kzItRydKbS3daFHXHqlssG7Qhh4Ds6JZzQLN8Aw9gQ9nX39PL2ywKa++k6ZaYMWyM7FAFuCg1ltdIkVVZps3JWewUHmKk4+DjutD/hn05XlJRc3cUWC60ALKcvoIpyXIzIeVUQ6WT47jg4FMzicIe1jaOtrWEgw0WdHVPae/aApmae1+sJ02eVmxvNKvtRb5ugXtzF+zLxgqTs7W0J6tUfqQbwrHaSxCom5I9ksNanXMlmvev3Ct8O0q2H8hV2VrkIJOXxbuj4dqQwVEaH8zkkCylR5hJb9X2Now41kVkgHLyzNbSnj0ihHubJRHHsjhHJpYfOYtMuzsMpGM2knjcbUEj1vu4KO9mPXjVu/f6XWg54mhAoMgdk8aqQ/DXhO5cIhJSVWKY93cyvjFb/0G38hVSsxKEQ8ypzQnYAe5VcF1YqI98Srzq37ep7Aaad7LN92m4aDlkeciqyQZ66fF10HVrsY42ODszdmPL1GhQkwPlkjtqU7I2n2jU6Fhhhxchl+VAw9ZSL+vQiENkQZHl2ughs59nTu3oFXGEh7KJNhRmsEoB0REfst9jYwDG8R4q43HTrsG5ao/TzyTHfYqw1sj1PYs7OetMwkrAu8jYYhCOLP0Rcp+2lu10M7sQl2cLPiqUxy0f78NZI1Dm4o38faSAuDqOrUU9WxHdd6lopbY5Ram9oKcG2+Z2Ppua3At2EhGNqm5DFrUMu5h6Yc9sLfb5PdrbJYrKsGlwmweY61GzU3gMJS1WUvS8teejbXxPZgJZW4u6Ola1fGRPqxquO+OQ4Kgz9w+w4Ntw23J3cNsI7/bqhWuiouDmg3mEhqxIBdrruQSbPZOUM//CAC/882//p88O5J65dNk7oleO3SsIidnPsCe4ZzzHvXN6qXdYvYYcxb032Z6xxPb+pPReJdNcddQHZ86gRIYvJRt1YKE9fTVfMUUapze9XR22YkwGUYte0cU0p3HAcTqMM2NbGr1QRONSdcQ7l7I8Ip2GlJjvBKaF9kMqej2RjrvJ65boD/bfvjwQZJvQBKbiOUox+C1zKRWrW7YCR1JxUrGMaV8XmJj0QgQqjmRQZabfksAlrNk8S6NAoNwwz8jcncz4ZspYAVF6i6EY46mdvdXjgweZiT9rk7mSmMTXhRIzFMyZGhfkT3Jox5ot7AtjL2R5u9JC1QjvLdTONVr7HyuaydJ4dsG37OL80EhTt4rbZk5ujpqVQKjapFZIIaLOgT0wLtCbq7rsDM6Omv/ZrNKyrtOqCitfmmWxHyT02V6v3zls7f1iX7sZ47VBp9/a+/7qFf7uJv/4d7zW7/ToxV9evhX0Rpse3UZF05/bOshQTtjud46X36YVCZs1ona/S2lElj9BdoIaI3ORxGtc22nkaSlT62OX8b65jm+7xPqDC1f+KLHCkTgIrYflTQ9u25q8j23SwgHKGedK1iBGo/q0oA/LHGWzeONHk5n8rnq/f3h4KvYH2L3nwkwIrya9uBeNbLoaFtOQ/UvIssiguMwtBv0v6jSoJ3vfjegkVPMfNs8mid4vLtRq/WDZ1I1f8OLKVf1cHKS8vkjbkyhX9fLiUkJ6dv+wf9Kmrb2vPpJJZTLpomIyUXF4AF2kafYk6Z4PRVRgDvdeZ3dz08fxi7EkXwfHCbYBouNdsszoSNRZPrU1pDSKuKJuPNGorSltOa/UWnsmCVjGH9zpxGXaC5KjWnuzIWi5/l8sd/bi/s5efLaemiI9elZsvF308Xp+/5KR8REVz2qKU9CVACAoai1pE3ubcp4VaTZ6NOIfeRRoWmCoM1C4YIAfl6ZcJe2GlM2zO+iPGCsndEWCi9u1I95zHaZRy+QSQovgVhtrdqxS1ka8i/7w6nn76of3l9+/XVI6eHCR21BNlcv9O23Ltzu8jbjhD/WJ8t0ePfGDeeKHyxstow8/KZpB9O7DMxpb/eFZlgzJnQk7YRZ8pNGrvvzBPq0+hSQ/oP6A3dXt/smHW9T/02aXH6rS8quFc25Ri4Sq7UrA7RlF6gNzDoe56j6+rlKTHqBIyQTapGrcIifG1s5bB54HvXm2LVWoS5p2ch2hH6i3JN0HM720CxaMtA+uMpX2xwu4yTC0uqS36Kt/rJzlxovXVeqvyQmeM966uNRG9b2Ltfzzf/9/k9oyZ9G5j13Xl37z9p1rC2GaZTPvPVeVdKdZPCMnWjqb74WNp7Gr5sy/f2utYDj0Pz/D4WwNw6F/v2VxfrYhw+GFSj4XxWEzdsNRHnp2g2c3eHaDZzd4doNnN3h2g2c3eHaDZzd4doNnN3h2g2c3eHaDZzd4doNnN3h2g2c3eHaDZzd4doNnN3h2g2c3eHaDZzd4doNnN3h2g2c3eHaDZzd4doNnN3h2g2c3eHaDZzd4doNnN3h2g2c3eHaDZzd4doNnN3h2g2c3eHaDZzd4dsNTYjccohhvkd+AUu7TOX7DHNGB+Q19rv+b4zec0UvnXwzfkEukoDeKe8X+70/FDZnIyJvqHboyvJagca1sDEQ8RigUbdPiGGaTWYjrE1gCHKpBwI/vhzLcTJAY7VQFN/RtlNRmGrWv0TgnzZ/q3zBc4azTO5n7z2YlkE24QlXxOI9XOOot4RWODztni3iF/lHn9HQNXqHf6W9JV6jqi135igcq7AJQ4a2ZjHbOh/4SWoGmoaSDnuYIEATOik1kfkN7pCpS+BSowi6omk2RBy+kZld6HJcBKmgGnWORJFncfX3B960Gp8DDJPq9zkD84++vfmaYwcu3V5ftV+/oG70TLoiuZ7JblXjQt8zKOOiIV6jqQ+GL8fLIMnQPboy/TUQGmcLtKNcVdz6ZrWIygrGGhhYRgPtWzmzE9mjLGEafLfOI9EOIBFsvjvRnBHeDrCSlZyNybMe749aUMnVJ55L7QRMfUKOkHrW5W3oYi1CpAZPRv8Q28EiDb4M0YEvmfqzBSWXTrMUaLNMP5rEGR7XZs4A1mLd+tqYaHH1+qkHvcA3WYHD/md7rDzbkGlx9XarBgDagpxp4qoGnGniqgacaeKqBpxp4qoGnGniqgacaeKqBpxp4qoGnGniqgacaeKqBpxp4qoGnGniqgacaeKqBpxp4qoGnGniqgacaeKqBpxp4qoGnGniqgacaeKqBpxp4qoGnGniqgacaeKqBpxp4qoGnGniqgacaeKqBpxp4qoGnGniqgaca7C7VYAli8BiygTBlfAw1uKoySBfQBqf0vbMvhjaAmZDDzwijaaZdzI6WQy51VqZhXfFqCm16NLQoFAlQ/CoLLo8V7+taVc435F/eVnmiG5WuepaGOc7Xrnhz+eL18wt8imxu2g6wbW26XSPDjcae1ExiDaClsl2aWrMMuPKbV+lvGJPQO+wc9zbkJMzVVDZBCVerMAnHx0uYhMHJCkzCaefofC0m4WRLTMJbD0d4MnCEmFMvu7bKRQ5TNvqMqbgNHeE/m7ZaRVr4RUa0hoMoD8qk3ptnJyJIltb+RbPUHUZRgVS8br2imxoFRdnfz1VJ4QzqH3fPDkWSvBzT0+nsj93g1GNpQ9wXDa5CNM9jqMgLtAK6E9YVXdpzja1lgmNTToSqmAeQ6DWNeC6RkExjHSVyjLJbMrBevxcnx+JnsCQur9+L4zPzb2p9HM8C2vDI7+h3ehVx4uXz1+1n4rBz3q9eqheG2GBhPEB5uC6nyP6Ea1uPA7sxbHTKKTpg/qVKPFl9JPUW6bm+VzwK0sYRdZpjSB788ATAD03Gw2PgDzgtTjaAP+Ajq7kP/7Ia+jBvF24NfTj+AtCH/hrow/kaA2VwtCH0oUI7bY99oI79QNov0hsCIE49AMIDIDwAwgMgPADCAyA8AMIDIDwAwgMgPADCAyA8AMIDIDwAwgMgPADCAyA8AMIDIDwAwgMgPADCAyA8AMIDIDwAwgMgPADCAyA8AMIDIDwAwgMgPADCAyA8AMIDIDwAwgMgPADCAyA8AMIDIDwAwgMgPADCAyA8AMIDIDwAwgMgPABipwEQ/SrBxtEf5l8BpeENEkkc9eGkyYFg9IP54eevCH3QuGsK4bHb5NA400jZyMyJXuXDYSCG9LiC1muKGg/zK/QjjLap1nMlFe7n1Um3wQPKIxNot0YpnoM4A/Jf8XI+mRUTXHWNZ0mKH4oP9G+Z3dDvnA42rIZs4hqq4scFYMPJErChf46X5oENvaNVRIaK19Dud3pbAht+Ru2NXWAe2rAD0IbX2d0yqqGxXdt2u3ZFlGdpO1SYERpDznAL+Nr4E5gNO6psVqEX3rkyjBHZaUjzw4mpkmwcZ0Nqu3d4LMbgCmiVlwkPkjjpnIl//N3yBoZcyxPDn6WTiCZcKfH+yIzz++uXBlfw6ufu6+X98BB9oAGtACqA0xXrS9UqKZ5TBiYm5dp4juS5mJJTFpfRAebOB0KZEiFTBg8wBgoNjSrDl6bT9lilfDseuuoLtmcWcATgZ3gkwddHEvRX4Qj696MIDh/GENTGyWoWQcNU+bI4gsEXwBEcrcERHK07gM83xBFcfUYYwbuSLHH+3AYwgjMPI/AwAg8j8DACDyPwMAIPI/AwAg8j8DACDyPwMAIPI/AwAg8j8DACDyPwMAIPI/AwAg8j8DACDyPwMAIPI/AwAg8j8DACDyPwMAIPI/AwAg8j8DACDyPwMAIPI/AwAg8j8DACDyPwMAIPI/AwAg8j8DACDyPwMAIPI/AwAg8j8DACDyPYaRjBG9pIDkPAv0vsEm4ciWDQhA8wjsB+hUEEV1Xe6PE8juA1q3q8cToPJUAB33ZUAld1TTIZLy9L0iyufjN8mmkktVvXv+1S1LHXXF5hR7yiMyfW9bPcD86LcVwGmf0FbpPj3izHvBCuPpELFcNoqiNZlfRjthOZ31BTM1XVHhv8gC4Temv2W4YWHHX6gw1rJpvQgqtVyIKT/hKy4KzXOV9EFhz1Ov3eGmbB0dbIgmskWVUlLp5asAvUgvk5aedsHyxhDMKZHsezQKqEtnDXbvbHYwueujbalGrw9sf37/m+Fuerk+sEeAKLMui3Oe7q3jrrnFdvvRxe9gJ8+L9c2Av2ZlXRoHNWffL189ftZ+Ko+m5HPF89rrrUJsOfptlcz+IMNc6jnJI3RO4XbJysMEXFRUVDYG4COU60W/HuPCnBzUAxX40u/pv40w/XlndgM6uNO409UiU1m1L8C8QzzDJHUrtpm1b37zTN4Yh6PYtxDV1MYADImE7Th1AOV5z5XLjqWxunznHzK1Na0OYWDP0F6WGxw/VitR1gSIHLB6o82gssfjKME+R2NLAPyEXRbAVWFQt2ifG6njoYgwc5fEWQw+EqkAPbb/fDHE4fhjkcrgE5/MtgJcXhv550BmsgDsbc25zicPIQxaGu4a1z5F3YbYnf0FvDbzheY4scnXxtfsNm1IYTT214mNrQWElfj97wBsGjIa1FKCJnqtByycqUbyfpUV0+x2rT5QvzHn5OI1aXtMVrHZ2VBcrk8RWjrjF1ZtG2hFmJsDPFvk36oDNSNoTmq51yGNP3QkXbxe3Sg68ElzCSimfRgrhYaSU2mRsIMsSdRZ3CSRiSgqLdFXYDXHhUOKNPm4hPJFaQCcuKqUW+ssVT7c9/6dNF+sxwC6vWvh7golJsYv+6on/ZeAYmdyg1TWWd1MUPOPhqWIwrE5fbn9sMB8YgaiQHRum0LIz/UwWZvipRw7KA9lkwywMSzsIXqICmzsa0LtjOkdoGvw6+OInj0mYuNt+no9c2gw/hUHTWMRkg7l4E4QeEuemoQS01zOUxJ0klPCUHXxfxYdYBUuLM/7OHh0gpFjUt9DQ0Yn1bFEi//ta+Loe/onx7GiMpV5y2oYLakETDVVgYwN3nhpDlyAqhGvUyDWJlZbVJS4VZ24ABmju4C7tahHWrv796tYv8Ede3ZG5F2W6tfw6DL0hHDI53FWLiOme7w2d9EU2oG+Tuki8JZmPlzD4x4slC3/hRSfQRztdM8/cQZNp9Lso9mwvPBd0xKMlYSWYZt0HvRumIzHcTljDL7/hkF9AqbzL6KL5IUh2dW55FBS45+OrkFTesR63jwaEY7wSIheGKO4xi+b4GoyLf00SK57SL2O/1+91TxA5fjg9slVCO4qnGnutGqS7pKbAGIrgK5L+bk5SeGZvsFMSkXeyLeQlmMHcUBvPHqKCpScXzI9hPpKkQSifDCdqq1zo8PBSvfkaIBiaCLIsySbt3bCsecD9dLUYTzmr74wDkT4Y1s7CGd4w243Y97n3oAYNOX9yMDaG4Kk07d46gPTKwVGjuEdnF/VuKS9SQ7FgaCxgtNHvI+MIC6p11joW55xL7EyN17/hMBEk1aMeHnSOBq7Eng71xQzbMIzVi1gUnZyHPDq4fZ7cCclDVwUvGDmPbRyjTMv5iMFHBTTltcVNIfJwDH4NuvMN4nUev6S8L2LniDgaBtJodj2tUWqc4hVTImiUbgi6BDY/rF73TaB6yEKoErvpBF9X1j7kli9UYJl00Lu2d04Te5D2JiA2PoRs5XIyJvExTE4TbSe4Pz2WMdDKteOuaDGEzly7xhz6QkyEnEwQuuaOMXTfIDtqwN9hzuCTlOdfmprUp2k7ThV5QLwpBFvAtrv9C3I6yNpWmsieD1R9BXZEGQUJOqMW+DMhRmWQamPNonFMPUm2DWj06U92VqDM0SDGfiH/8nQ7h5HVr6cIUp4C52UTBTYQLaGoRpd69ztmgeuslX4Meds7dzehuYJGOzcf3jQYD8UCbo1IOGUDDkJRhmcK7G5aaj0qMrz54WkClge0nrW5eHmGUpo1rJnQPhgt/iCtO6A+kvx3sCImpSuIS+7b6hpPl4pGF9MfKpGoPyeFO5cEugZsOO4NmFprYR2opST/MoliF3REKCOhNcn3oOaSwJV+y5/IOgBwZmuVInv0j5+KrIaBOXCrdUwFB9evP7qvOuNMiqz0op6b+sWqiUBJD37M6wIzI76u/6e2DHSBKXVdFJft9WmVHpJbJNlN8pX1hMzN1swuPXEXfCkI1ePyi+pYoquPHi/vlgVTmdyrM6pgiiEc6nTrH+oYeHZCC7w5Lso1y3dUT+nqeSPJXseKKsmCr+ODpQK2OlnrqntKtHuKAN1nlWQ1L8s+Lg6dFxLqMuTohlDjsrXJwB7tzI+sz3GTq7zJF65gW6sBWEjfnzynapgKhZmI1KhB0qDKQhov3fd+GxPWWB4g+rs3JWsU7+KtOjiphxs5UlhtXCzt6Z1leCz78E6V5vWPT6oI2fUjGG2eTWtYQuS4TbnFELU2shlGcbwC3iv+fE05xntkg5Ddlg/1sV+g+2760LxJOpSaXjbeIMYO1uFHTonqaVRqzR5oAX4Ys1jBcAjkcsi1HHk2e8SZPYWa3Kqu4fvIFnKLRzFrE3amagszFRBzMHUmZPlabf3FqmfmVJqOTGzfqtfO133zVPpCrIaoUv4mSOcJCvHvxnEebn7tBQ3vf6JPN7JhkCAZLRKu6VRHUMMJ45VlpumrTUtiw7A4lEsDHvPMNHIGvXmTRDXkLh5GewJEi75BjYYpJGCaWJ01W0FMhsvWEyUx9Wli2Sw5s9ZG72x+4fplOPzViG08AWSIIk9KxkeNHB63B9dMPB0+I5/Yma9zY7cOugTUgsVOLIbLjbUfEibu/kePs4ElR4Po2xMVXLWSplaQxZR6ap7LFcadMNoNh4UxUWOKoQo3iwc4h5H5BZft+jxPg603E5rbG72qS66oOGBckc/LiUD7McW2zkvOSdGBYBSufAI+uXz3FOQA7Rai7hFucZjV+6PdVwns3wa2J85ih0JFyF5sfcYVKNUl1pi068VFlg31Kip8LkFNOwYHpqvnKjXd2yb/sakxyZIawiUGCTpXK9RPF5bm70AnwGqmiaUHmMO0NcoPI/m01y3zrrTKeJd1qM7e4Vd1Ud5yRnq/KstoJIt8zaVB6VmfTsM6C2NyuGMvFKiXj2WZ37SoZhOyehH1/3bVAIpWmkb1YRxQnDfUT4/0ducIaOoISOuU48sEi/vSs+/6PB0+BB4hg/klVHrRTaEATgNhXXChg/BfzJVlrr3vCQwe7jxU03jutHPgG0DonOBzPneXMxB6gn7TdkA4IyBcoSDAaHzxtMuFf+9X2YQxdva6fILPQHQbSxDJxnzMzIUBoRmSRlShYF3/tH313eLhjhMNL45mSaPwbzd+Cdnh4slnbXwt5+NdTp9mHCvapKao1RDqYCecwZHv2M+wGj6kt/NR27+jg2/IS35i6Pl3AfaBRZ4c+iUKzGt3zqnjE4fl3R2yWH9LCdBfnjIrZt7irXxX59XJ88E1AjI3AWsFi93FiHR82HHEyIWB0Znepve6x20Z9nGYwPQ6+MczxyhhY7Lsg4248RjIp32nypLL9jFcuViRycRYP2UipuVxaSgwz0eSCI4axGiN+YFhvu4mQxHRy9HGef2j1LPQu8krhPdtcrS6bjPQBsPtgUXJ0AOeffMo4yrf1RMe8L9E6Fz0AVyC1hkbT9ul2KNhTRsC/zuuCrHy55vLK/zNhLq95ZEhdcMWDvfuHXdFcJjAdszjrMmqsTbuLNF5DotyESDiX07T0K25L+ECkt1BTGMDG+bSR+7pQTWdjFAbkldkLSpyqfLWIoeCLf3ONxDGiqk2jFDjXxJgw5uSjRVbop0Xr/JPSOwzsfFYaS3kogxuXC20yVbor7rSHJT3XXI7rUuMe0KhDvgqvnAdXOcEp1Ia+acbpadFBr2zInT4vUfsRdOsoUyZDM6CauswBbA6rkJyKw6PV4TWio51joE+fNbpwC71jtNGqZA4th40ANETD4+mkspX7XLgPs+Cmi2dajTbROwosdT2Ls4ABPfmNqq4zswCOG/J0lUm9Mz19mozTa77nwV4k0TgCQXv2I9mHVX6Azd2Ek19UTj6vcDONEaLwdHyFWa53ipj6E6lQ3PhUkaBKlbibkBYnN7QrpWt8AnMXa2Kz9HJuSn/sDa1LmIQx1rVa2hVeMNeE5Hn/R4Pb2RFi6085ti6WQJUsLWMjO/VFTquc0DKdywXtRumIFRunZLZsPQWqa8FgKhSCFi7DXJvaPZSnSuCrYDEVatqt1P44w915w9LSQJkUSNvQu4yUfaeMspw7pt2MV/nj7NJY2mq+OI4me8EE+/qHbRu7Y81a5UMYp9SmqNsMfbl8J7TbTNvaDx+WM90o7zIPunCqhPPFcPC0p2aL1nlh/JZNpXmiiNxf+IlBhsoea8Ex98R2cl652mVlABkGRIGNYQ8WenVauKOenD+O5dDYbnHifCMY75uMNPmvXPG14uEmp6SiinAgfR5It/Mw3ytqXY6Nm007HJfS+2hPX06n3fcqVnSOJAeuoEVHnPSL/c1ENRXcQGs6wMdxm9NBLdypFgPR5+LzYYPnMMGPYAebLGv7ChOEkYi/wA4+pZfO5qnBbMw+Ahr8zPIBKoLtHK6K+X8dscTyDK3BrasqXNrT00wzbmq+Ip4r45i1kMAIzBiJZWALLbFcegHrn9R4CyGmyqFpmYpC4360DHxi1U1baQmgUz2jqbJ2+1DC78/1rhGFXyxwgw3hDejbvLSXzusxwb3O0dx/NuX0PcgMPj5bYgajRHqRGYzK6jXI4MNV7z4KGfyLSfmugYIGULuIDr6oKLu/pzbF9fMDjwTeCAlM8kjapEi9s4XxvOsxdQOau+sZbWBs1+9/EvvMjqA57/dJZUVy+Z3TM9Ar54s4901NJr076PTrt10F6L6t/jRriVbo+7lCz/rbKPmkRcq1nvWrqPpcRTV+U7GL5jnGDbal01pdUSslh/Cdi+GuRBv/tnTmKu6x61yejXgrN8nAdY/JukPglVcoYjQV1pLsoapjvFUAsFIWOtW2VIb9q7dvfjnoiPcQ2S5z3aD1/k7XwLZRLk0aDHaIFLfkH4W8Qf7w6nnbkHRNOL+CYXYYRmohMKhbzrMpRhvmULfx4Jrr/LLJjrhYYEdcMHWiwZq4EAtaStyjKJ3Soieu2owCe/ECG60BcZkTnkY5o49m7FpV0r64t556fSX2xf3V1hfL1dYQ5Jkbq4DUn/UIGvywqr9VKYb6GMQlsi6Nu1N93RLFO2KlVjJo7+W+ujr+RlE7U1zAQjKrzRZE4YaaDB8EPmvLl2Z84jK+q+NCA/+s5unPjtQjVnByGCvg9qmepSEpcUZVW5pvw9xyrq6JLM+7sN26cNC6wA+7vKTT5jxeF2ZxPjg5wKuY2bW5O52zBpYN7AeMaROQuMeW9njrL463rjyJezHXCx9Ygbs+eRh3zQnrq2nXR7VbsgC8/uvpGtw1+ymradf/6z8AdwGn2tOhAQA="
+
+def aksai_portfolio_cases():
+    return json.loads(gzip.decompress(base64.b64decode(_AKSAI_PORTFOLIO_B64)).decode("utf-8"))
+
+def seed_aksai_portfolio_cases():
+    """Add the six supplied records; replace only the original built-in demo profiles."""
+    added = 0
+    with db() as conn:
+        deleted = {row[0] for row in conn.execute("SELECT case_id FROM deleted_cases").fetchall()}
+    for record in aksai_portfolio_cases():
+        cid = record.get("case_id")
+        existing = get_case(cid)
+        if cid in deleted:
+            continue
+        if existing is None or existing.get("data_status") == "Development case profile":
+            save_case(record)
+            added += 1
+    return added
+
+seed_aksai_portfolio_cases()
+
 
 def blank_answers():
 
@@ -1143,6 +1166,59 @@ def case_review_prompts(case):
     return prompts
 
 
+def beyond_bmi_safety_net(case):
+    """Build transparent review prompts across anthropometry, context and safety. This is deliberately not a score, risk category, diagnosis or automated disposition. """
+    answers = case.get("questionnaire", {})
+    measurements = case.get("measurements", {})
+
+    # 1) Anthropometric signal: display the saved reference result, or request verification.
+    z = measurements.get("WHO BMI-for-age z-score")
+    category = measurements.get("WHO BMI-for-age category")
+    if isinstance(z, (int, float)) and measurements.get("WHO z-score automatically calculated"):
+        anthropometry = [
+            f"WHO BMI-for-age: {z:+.2f} SD ({category or 'category not recorded'}).",
+            "Review measurement technique, age/sex reference selection and the child's serial growth trajectory; a single result is not a diagnosis."
+        ]
+    else:
+        anthropometry = [
+            "No verified WHO BMI-for-age result is saved.",
+            "Confirm age, sex for the selected reference, length/height and weight before interpreting growth. For under-five children, assess the full WHO Child Growth Standards pathway, including weight-for-length/height as appropriate."
+        ]
+
+    # 2) Lifestyle/family context: show only explicit answers that merit discussion.
+    context = []
+    def answer(qid):
+        return str(answers.get(qid, {}).get("answer", "")).strip()
+    def affirmative(value):
+        low = value.lower()
+        return low == "yes" or low.startswith("yes,") or low.startswith("yes ")
+
+    for qid, label in [("B3", "Family history of obesity"), ("B4", "Family history of type 2 diabetes")]:
+        value = answer(qid)
+        if affirmative(value):
+            context.append(f"{label}: {value}")
+    for qid, label, terms in [
+        ("D5", "Sugar-sweetened beverages", ("3–4 days", "3-4 days", "5–7 days", "5-7 days", "daily", "most days")),
+        ("E1", "Physical activity", ("0–1 days", "0-1 days", "2–3 days", "2-3 days", "0 days", "1 day", "2 days", "3 days")),
+        ("F1", "School-day recreational screen time", ("2–4 hours", "2-4 hours", "more than 4 hours", "4+ hours")),
+    ]:
+        value = answer(qid)
+        if value and any(term in value.lower() for term in terms):
+            context.append(f"{label}: {value}")
+    if not context:
+        context.append("No predefined lifestyle/family discussion prompts were identified from the available answers. Review the full context; missing answers are not negative findings.")
+
+    # 3) Clinical/safeguarding signals: use the existing response-linked catalogue.
+    clinical = case_review_prompts(case)
+    clinical_lines = [f"{item['Item']} · {item['Topic']}: {item['Reported response']}" for item in clinical]
+    if not clinical_lines:
+        clinical_lines = ["No predefined response-linked clinical prompt was detected. This does not rule out symptoms, safeguarding concerns or clinician concern."]
+
+    return {"Anthropometric signal": anthropometry,
+            "Lifestyle and family context": context,
+            "Clinical safety and wellbeing": clinical_lines}
+
+
 def render_case_summary(case, compact=False):
     reg=case.get("registration", {})
     consent=case.get("consent", {})
@@ -1159,10 +1235,12 @@ def render_case_summary(case, compact=False):
     if meas:
         bmi=meas.get("BMI (kg/m²)")
         st.write("**Measurements snapshot**")
+        if isinstance(meas.get("WHO BMI-for-age z-score"), (int, float)) and not meas.get("WHO z-score automatically calculated"):
+            st.caption("WHO z-score shown here is transcribed from the supplied case portfolio; it has not been independently recalculated by this app.")
         a,b,c=st.columns(3)
         a.metric("Raw BMI", f"{bmi:.2f} kg/m²" if isinstance(bmi,(int,float)) else "Not recorded")
         a2=meas.get("WHO BMI-for-age z-score")
-        b.metric("WHO BMI-for-age z-score", f"{a2:.2f}" if isinstance(a2,(int,float)) and meas.get("WHO z-score automatically calculated") else "Not calculated")
+        b.metric("WHO BMI-for-age z-score", f"{a2:+.2f} SD" if isinstance(a2,(int,float)) else "Not recorded")
         c.metric("BP", (str(meas.get("Systolic BP (mmHg)")) + "/" + str(meas.get("Diastolic BP (mmHg)"))) if meas.get("Systolic BP (mmHg)") and meas.get("Diastolic BP (mmHg)") else "Not recorded")
     else:
         st.caption("No anthropometric measurements have been recorded for this case.")
@@ -1174,6 +1252,12 @@ def render_case_summary(case, compact=False):
     else:
         st.info("No response-linked prompts were detected by the simple display rules. This does not exclude clinical concerns; review the full history and examine the child as appropriate.")
     if not compact:
+        if case.get("clinical_context"):
+            st.markdown("**Source-provided clinical context (not an app diagnosis or treatment recommendation)**")
+            st.json(case.get("clinical_context", {}))
+        if case.get("quick_answer_details"):
+            st.markdown("**Detailed source quick-questionnaire responses**")
+            st.json(case.get("quick_answer_details", {}))
         st.markdown("**Lifestyle / questionnaire domain completeness — not a risk score**")
         st.dataframe(case_lifestyle_profile(case), use_container_width=True, hide_index=True)
 
@@ -1396,7 +1480,7 @@ if page == "🏡 Home":
            st.session_state["nav_redirect"] = "🪪 Case Registration"
            st.rerun()
    with quick[1]:
-       st.markdown('<div class="home-card"><div class="icon">📂</div><h3>Explore saved cases</h3><p>Open the 15 development profiles and continue a structured case review.</p></div>', unsafe_allow_html=True)
+       st.markdown('<div class="home-card"><div class="icon">📂</div><h3>Explore saved cases</h3><p>Open the development profiles and six mentor-provided case records.</p></div>', unsafe_allow_html=True)
        if st.button("Open saved cases", key="home_saved", use_container_width=True):
            st.session_state["nav_redirect"] = "📂 Saved Cases"
            st.rerun()
@@ -1769,7 +1853,7 @@ elif page == "📂 Saved Cases":
    c1.metric("Saved case profiles", len(all_cases))
    c2.metric("Included development profiles", len(development_cases))
    c3.metric("Next case ID", next_case_id())
-   st.info("Open any case to review its complete mapped questionnaire, measurements (where supplied), and clinician-review workspace. New case IDs continue from CASE-016.")
+   st.info("Open any case to review its supplied questionnaire responses, measurements and clinical context. CASE-016 contains the complete 90-item demonstration instrument. New case IDs continue from CASE-017.")
    search = st.text_input("Search case ID or scenario", key="saved_case_search")
    filtered = [x for x in all_cases if search.lower() in (str(x.get("case_id", "")) + " " + str(x.get("scenario_title", "")) + " " + str(x.get("scenario_descriptor", ""))).lower()]
    if filtered:
@@ -1783,7 +1867,13 @@ elif page == "📂 Saved Cases":
                b.write(f"**Sex:** {reg.get('Sex for growth-reference selection', 'Not recorded')}")
                c.write(f"**Questionnaire:** {completed}/{total}")
                st.write(record.get("scenario_descriptor", ""))
-               st.caption("Scenario profile · questionnaire responses mapped from the supplied case-series document")
+               st.caption(record.get("data_status", "Case profile"))
+               if record.get("clinical_context"):
+                   st.markdown("**Source-provided clinical context**")
+                   st.json(record.get("clinical_context", {}))
+               if record.get("quick_answer_details"):
+                   st.markdown("**Detailed quick-questionnaire responses**")
+                   st.json(record.get("quick_answer_details", {}))
                if record.get("measurements"):
                    st.write("**Recorded measurement fields:**")
                    st.json(record.get("measurements", {}))
@@ -1829,20 +1919,20 @@ elif page == "📝 Questionnaire":
    st.info("This quick version is for demonstration and structured conversation. It is not a diagnostic test and does not generate a risk score.")
 
    quick_questions = [
-       ("D3", "How many portions of fruit does the child usually eat each day?", ["Choose an answer", "None", "1 portion", "2 portions", "3 or more portions"]),
-       ("D4", "How many portions of vegetables does the child usually eat each day?", ["Choose an answer", "None", "1 portion", "2 portions", "3 or more portions"]),
+       ("D3", "How many portions of fruit does the child usually eat each day?", ["Choose an answer", "None", "0–1 portion", "1 portion", "2 portions", "3 or more portions"]),
+       ("D4", "How many portions of vegetables does the child usually eat each day?", ["Choose an answer", "None", "0–1 portion", "1 portion", "2 portions", "3 or more portions"]),
        ("D5", "On how many days per week does the child drink sweetened beverages?", ["Choose an answer", "Never", "1–2 days", "3–4 days", "5–7 days"]),
-       ("E1", "On how many days per week is the child active for at least 60 minutes?", ["Choose an answer", "0–1 days", "2–3 days", "4–5 days", "6–7 days"]),
+       ("E1", "On how many days per week is the child active for at least 60 minutes?", ["Choose an answer", "None", "1 day", "1–2 days", "2–3 days", "3–4 days", "4–5 days", "6–7 days"]),
        ("F1", "How much recreational screen time does the child usually have on a school day?", ["Choose an answer", "Less than 1 hour", "1–2 hours", "2–4 hours", "More than 4 hours"]),
        ("G3", "Approximately how many hours does the child sleep on a school night?", ["Choose an answer", "Less than 7 hours", "7–8 hours", "8–9 hours", "9–10 hours", "More than 10 hours", "Not sure"]),
        ("C6", "Does the child often feel unusually thirsty or urinate more often than usual?", ["Choose an answer", "No", "Yes", "Not sure"]),
        ("H5", "Does the family feel able to make one small healthy-routine change together?", ["Choose an answer", "Yes", "Maybe, with support", "Not at the moment"]),
    ]
    for qid, question, options in quick_questions:
-       current = str(answer_value(qid) or "")
+       current = str(st.session_state.case.get("quick_answers", {}).get(qid, answer_value(qid) or ""))
        idx = options.index(current) if current in options else 0
        selected = st.selectbox(question, options, index=idx, key=f"quick_{qid}")
-       update_answer(qid, question, "Quick demonstration questionnaire", "" if selected == options[0] else selected)
+       st.session_state.case.setdefault("quick_answers", {})[qid] = "" if selected == options[0] else selected
 
    priority = st.text_input("What is the family's main health priority? (optional)", value=str(st.session_state.case.get("quick_questionnaire_priority", "")), placeholder="e.g. healthier snacks, more active play, better sleep")
    st.session_state.case["quick_questionnaire_priority"] = priority
@@ -1851,12 +1941,15 @@ elif page == "📝 Questionnaire":
        save_active()
        st.success("Quick questionnaire saved to this case.")
 
-   answered = sum(1 for qid, _, _ in quick_questions if str(answer_value(qid)).strip())
+   answered = sum(1 for qid, _, _ in quick_questions if str(st.session_state.case.get("quick_answers", {}).get(qid, answer_value(qid)) or "").strip())
+   if st.session_state.case.get("quick_answer_details"):
+       with st.expander("View detailed source responses for this case"):
+           st.json(st.session_state.case.get("quick_answer_details", {}))
    st.progress(answered / len(quick_questions))
    st.caption(f"Completed: {answered} of {len(quick_questions)} quick questions")
 
    with st.expander("Research questionnaire — full 90-item version (not needed for the 5-minute demonstration)"):
-       st.caption("The full research instrument is retained for research development, expert review and future piloting. Use it when you need the complete data collection instrument.")
+       st.caption("The full research instrument is retained for research development, expert review and future piloting. CASE-016 is preloaded with all 90 responses transcribed from the supplied portfolio; review and verify each response before research use.")
        for section, items in FULL_QUESTIONNAIRE.items():
            st.markdown(f"**{section} · {len(items)} items**")
            for qid, question in items:
@@ -1965,7 +2058,7 @@ elif page == "📏 Measurements & Results":
 
    m = st.session_state.case.get("measurements", {})
    st.divider()
-   st.subheader("3. Calculated results")
+   st.subheader("3. Results and source measurements")
    bmi = m.get("BMI (kg/m²)")
    z = m.get("WHO BMI-for-age z-score")
    percentile = m.get("WHO BMI-for-age percentile")
@@ -1985,7 +2078,10 @@ elif page == "📏 Measurements & Results":
                f"""<div style="background:linear-gradient(110deg,#eaf6ff,#f4f0ff);border:1px solid #cbdff2;border-radius:16px;padding:20px 22px;margin:8px 0 14px 0;"> <div style="font-size:14px;font-weight:700;color:#36536d;">WHO BMI-FOR-AGE Z-SCORE</div> <div style="font-size:clamp(34px,5vw,48px);font-weight:900;line-height:1.2;color:#17324d;margin:4px 0;">{z:+.2f} SD</div> <div style="font-size:16px;color:#28445d;">{category or 'WHO category requires review'}</div> </div>""",
                unsafe_allow_html=True
            )
-           st.caption("The z-score expresses the child's BMI relative to the WHO age- and sex-specific reference, in standard-deviation units. It is not a diagnosis by itself.")
+           if m.get("WHO z-score automatically calculated"):
+               st.caption("The z-score was calculated by this prototype from the selected WHO age- and sex-specific LMS reference. It is not a diagnosis by itself and requires verification before clinical use.")
+           else:
+               st.caption("This z-score was transcribed from the supplied case portfolio and has not been recalculated by this app. Verify the age, sex, measurements and WHO reference before clinical interpretation.")
        else:
            st.warning("A WHO BMI-for-age z-score has not been calculated for this saved measurement record.")
 
@@ -1998,6 +2094,7 @@ elif page == "📏 Measurements & Results":
                ("WHO BMI-for-age z-score", f"{z:+.2f} SD" if isinstance(z, (int, float)) else "Not calculated"),
                ("Approximate percentile", f"{percentile:.1f}th percentile" if isinstance(percentile, (int, float)) else "Not available"),
                ("WHO BMI-for-age interpretation", category or "Not available"),
+               ("Z-score provenance", "Calculated by this prototype" if m.get("WHO z-score automatically calculated") else m.get("WHO z-score source", "Not recorded")),
                ("Age used for reference", f"{m.get('Age (completed months)', '—')} completed months"),
                ("Sex used for reference", m.get("Sex for reference", "—")),
                ("Height / length entered", f"{m.get('Height (cm)', '—')} cm"),
@@ -2077,10 +2174,21 @@ elif page == "🌱 METABO-RESET":
            screen_goal = st.selectbox("Screen-time goal", ["Screen-free family meals", "Agree on a family recreational screen routine", "Add movement breaks during long sitting", "Keep devices away during bedtime routine"], index=["Screen-free family meals", "Agree on a family recreational screen routine", "Add movement breaks during long sitting", "Keep devices away during bedtime routine"].index(saved_plan.get("screen_goal", "Screen-free family meals")) if saved_plan.get("screen_goal") in ["Screen-free family meals", "Agree on a family recreational screen routine", "Add movement breaks during long sitting", "Keep devices away during bedtime routine"] else 0)
        support = st.selectbox("Family support approach", ["Weekly family check-in", "Simple daily tick-list", "Clinician / healthcare-worker follow-up", "School or community support", "Combination of these"], index=["Weekly family check-in", "Simple daily tick-list", "Clinician / healthcare-worker follow-up", "School or community support", "Combination of these"].index(saved_plan.get("support", "Weekly family check-in")) if saved_plan.get("support") in ["Weekly family check-in", "Simple daily tick-list", "Clinician / healthcare-worker follow-up", "School or community support", "Combination of these"] else 0)
        family_note = st.text_area("One small change the family chooses (optional)", value=str(saved_plan.get("family_note", "")), placeholder="Write the family's own achievable first step.")
+       st.markdown("**One measurable family-selected behaviour goal**")
+       family_goal = st.text_input("What will the family try?", value=str(saved_plan.get("family_goal", "")), placeholder="e.g. Take a 15-minute family walk after dinner")
+       goal_baseline = st.text_input("Current routine / baseline", value=str(saved_plan.get("goal_baseline", "")), placeholder="e.g. Usually 1 day per week")
+       goal_target = st.text_input("Agreed first target", value=str(saved_plan.get("goal_target", "")), placeholder="e.g. Try this on 3 days per week")
+       saved_review_date = date.today()
+       try:
+           if saved_plan.get("goal_review_date"):
+               saved_review_date = date.fromisoformat(str(saved_plan["goal_review_date"]))
+       except Exception:
+           pass
+       goal_review_date = st.date_input("Date to review this goal", value=saved_review_date)
        plan_submitted = st.form_submit_button("Save METABO-RESET plan", type="primary", use_container_width=True)
 
    if plan_submitted:
-       case["metabo_reset"] = {"start_date": str(start_date), "main_goal": main_goal, "nutrition_goal": nutrition_goal, "activity_goal": activity_goal, "sleep_goal": sleep_goal, "screen_goal": screen_goal, "support": support, "family_note": family_note, "status": "Plan created"}
+       case["metabo_reset"] = {"start_date": str(start_date), "main_goal": main_goal, "nutrition_goal": nutrition_goal, "activity_goal": activity_goal, "sleep_goal": sleep_goal, "screen_goal": screen_goal, "support": support, "family_note": family_note, "family_goal": family_goal, "goal_baseline": goal_baseline, "goal_target": goal_target, "goal_review_date": str(goal_review_date), "goal_progress_status": saved_plan.get("goal_progress_status", "Not started"), "goal_progress_note": saved_plan.get("goal_progress_note", ""), "status": "Plan created"}
        save_active()
        st.success("METABO-RESET plan saved for this case.")
        saved_plan = case["metabo_reset"]
@@ -2104,15 +2212,26 @@ elif page == "🌱 METABO-RESET":
        if saved_plan.get("family_note"):
            st.info("Family-chosen first step: " + saved_plan["family_note"])
        st.write("**Support approach:** " + saved_plan.get("support", "—"))
+       if saved_plan.get("family_goal"):
+           st.markdown("### Family goal tracker")
+           st.write(f"**Agreed behaviour:** {saved_plan.get('family_goal')}")
+           st.write(f"**Baseline:** {saved_plan.get('goal_baseline') or 'Not recorded'} · **First target:** {saved_plan.get('goal_target') or 'Not recorded'}")
+           st.write(f"**Review date:** {saved_plan.get('goal_review_date', '—')} · **Progress:** {saved_plan.get('goal_progress_status', 'Not started')}")
 
        st.markdown("### 3. Weekly interactive check-in")
        progress = saved_plan.get("weekly_checkins", {})
        week_labels = [f"Week {i}" for i in range(1, 13)]
        selected_weeks = st.multiselect("Mark the weeks completed", week_labels, default=[w for w in week_labels if progress.get(w, {}).get("completed", False)], key=f"reset_weeks_{st.session_state.active_case}")
        checkin_note = st.text_area("Progress, successes or barriers to discuss", value=str(saved_plan.get("checkin_note", "")), key=f"reset_note_{st.session_state.active_case}", placeholder="e.g. Family enjoyed evening walks; bedtime remains difficult.")
+       goal_status_options = ["Not started", "Trying the goal", "Making progress", "Goal achieved", "Needs adjustment / support"]
+       previous_goal_status = saved_plan.get("goal_progress_status", "Not started")
+       goal_status = st.selectbox("Progress on the agreed behaviour goal", goal_status_options, index=goal_status_options.index(previous_goal_status) if previous_goal_status in goal_status_options else 0, key=f"reset_goal_status_{st.session_state.active_case}")
+       goal_progress_note = st.text_input("Brief goal progress note (optional)", value=str(saved_plan.get("goal_progress_note", "")), key=f"reset_goal_progress_{st.session_state.active_case}", placeholder="What changed? What made it easier or harder?")
        if st.button("Save weekly progress", use_container_width=True):
            saved_plan["weekly_checkins"] = {w: {"completed": w in selected_weeks} for w in week_labels}
            saved_plan["checkin_note"] = checkin_note
+           saved_plan["goal_progress_status"] = goal_status
+           saved_plan["goal_progress_note"] = goal_progress_note
            saved_plan["status"] = f"{len(selected_weeks)} of 12 weeks checked"
            case["metabo_reset"] = saved_plan
            save_active()
@@ -2155,6 +2274,16 @@ elif page == "🩺 Doctor Portal":
    else:
        st.info("No WHO BMI-for-age z-score is saved yet. Open Measurements & Results to enter age, sex, height and weight for automatic calculation.")
    st.error("Clinical override: symptoms, abnormal findings, rapid growth change or clinician concern take priority over the questionnaire or automated output.")
+
+   st.subheader("Beyond-BMI Safety Net · structured clinician review")
+   st.caption("Three transparent review domains bring together growth measurements, lifestyle/family context and clinical safety. These are prompts for discussion—not a validated risk score, diagnosis or automated care decision.")
+   safety_domains = beyond_bmi_safety_net(case)
+   safety_cols = st.columns(3)
+   for col, (domain, items) in zip(safety_cols, safety_domains.items()):
+       with col:
+           st.markdown(f"**{domain}**")
+           for item in items:
+               st.write("• " + item)
 
    with st.expander("View the key case information", expanded=False):
        left, right = st.columns(2)
@@ -3093,7 +3222,7 @@ elif page == "📚 About the Research":
 
    st.header("Digital prototype and current capabilities")
 
-   st.write(""" The KID-METABO web prototype includes coded case registration, the 90-item questionnaire across Sections A–I, a saved-case library containing 15 fictional development profiles, a stepwise algorithm, measurements and results, response-linked clinical care prompts, a clinician review and follow-up portal, AI-assisted explanatory summaries, and data import/export and backup tools. The AI layer is designed to explain structured information and support communication. It is not a diagnostic engine and cannot replace clinician assessment, prescribe treatment or override clinical judgement. The current BMI workflow calculates raw BMI; the 5–17-year WHO classification requires a separately verified age- and sex-specific z-score. """)
+   st.write(""" The KID-METABO web prototype includes coded case registration, the 90-item questionnaire across Sections A–I, 10 fictional development profiles (CASE-001–010), five mentor-provided pediatric case profiles (CASE-011–015) and one complete 90-item demonstration case (CASE-016), a stepwise algorithm, measurements and results, response-linked clinical care prompts, a three-domain Beyond-BMI Safety Net for clinician review, a clinician review and follow-up portal, a METABO-RESET family goal tracker, AI-assisted explanatory summaries, and data import/export and backup tools. The AI layer is designed to explain structured information and support communication. It is not a diagnostic engine and cannot replace clinician assessment, prescribe treatment or override clinical judgement. The current BMI workflow calculates raw BMI and can automatically derive a WHO BMI-for-age z-score from age- and sex-specific LMS reference tables; z-scores transcribed from the supplied case portfolio are explicitly marked as source-reported, not app-calculated. All six case records are de-identified in the public-facing app; consent, assent, ethics approval, provenance and source measurements must be verified before research analysis. The calculation is a research-prototype feature and requires verification before clinical use. """)
 
    st.header("Specific objectives")
 
@@ -3108,6 +3237,8 @@ elif page == "📚 About the Research":
        "Develop a structured digital case-registration and response workflow.",
 
        "Connect questionnaire responses with possible clinical relevance and next steps.",
+       "Provide an explainable Beyond-BMI Safety Net across anthropometry, lifestyle/family context and clinical safety prompts.",
+       "Link METABO-RESET to one family-selected behaviour goal with a baseline, target, review date and progress check-in.",
 
        "Integrate transparent anthropometric calculations.",
 
@@ -3139,7 +3270,7 @@ elif page == "📚 About the Research":
 
  
 
-   st.write(""" The application combines the existing 90-item questionnaire (Sections A–I) with the focused PDF-derived question bank. Overlapping questions are mapped to reduce duplicate data entry. The questionnaire is a proposed research instrument and should undergo expert review and cognitive testing before use as a formal research measure. Staff-only measurements should be recorded using standardized procedures. For children under five, the interface calculates raw BMI for transparency only and directs growth assessment to the WHO Child Growth Standards, including weight-for-length or weight-for-height as appropriate. For ages 5–17, raw BMI is calculated and weight-status interpretation follows WHO 2007 BMI-for-age z-score thresholds using exact age in completed months and sex. The reference includes the 5–9-year group and extends through age 19. Adult BMI cut-offs are not applied to children. The current prototype automatically calculates WHO BMI-for-age z-scores using age- and sex-specific LMS reference tables for the WHO 2006 and WHO 2007 growth standards. Under-five age is approximated from completed months; exact dates are preferable for clinical precision. """)
+   st.write(""" The application combines the existing 90-item questionnaire (Sections A–I) with the focused PDF-derived question bank. Overlapping questions are mapped to reduce duplicate data entry. The questionnaire is a proposed research instrument and should undergo expert review and cognitive testing before use as a formal research measure. Staff-only measurements should be recorded using standardized procedures. For children under five, the prototype calculates raw BMI and a WHO 2006 BMI-for-age z-score, but this does not replace assessment using the full WHO Child Growth Standards, including weight-for-length or weight-for-height as appropriate. For ages 5–19, raw BMI is calculated and interpreted using the WHO 2007 BMI-for-age reference and age- and sex-specific z-scores. Adult BMI cut-offs are not applied to children. The prototype retrieves WHO 2006 and WHO 2007 LMS reference values and calculates an approximate percentile. Under-five age is approximated from completed months unless exact age in days is entered; exact dates and standardized measurements are preferable for clinical precision. """)
 
  
 
