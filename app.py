@@ -3490,3 +3490,4 @@ st.caption(
    "KID-METABO • Pediatric metabolic-health research prototype"
 
    " • Case: " + st.session_state.active_case
+)
