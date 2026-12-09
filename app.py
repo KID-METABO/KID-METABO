@@ -1425,11 +1425,8 @@ st.sidebar.code(st.session_state.active_case)
 
  
 
-completed, total = completeness(st.session_state.case)
-
-st.sidebar.progress(completed / total if total else 0)
-
-st.sidebar.caption(f"{completed} of {total} full-questionnaire items completed")
+# Questionnaire completeness is shown only within the relevant case workflow,
+# not as a global dashboard or sidebar progress indicator.
 
  
 
@@ -1456,21 +1453,37 @@ if page == "🏡 Home":
    all_home_cases = get_all_cases()
    saved_count = len(all_home_cases)
    next_id = next_case_id()
-   completed, total = completeness(st.session_state.case)
-   completion_pct = int((completed / total) * 100) if total else 0
+
+   # Portfolio counts are based on the case IDs/data groups preloaded in this prototype.
+   synthetic_count = sum(1 for x in all_home_cases if str(x.get("case_id", "")).upper() in {f"CASE-{i:03d}" for i in range(1, 11)})
+   mentor_count = sum(1 for x in all_home_cases if str(x.get("case_id", "")).upper() in {f"CASE-{i:03d}" for i in range(11, 16)})
+   demo_case_present = any(str(x.get("case_id", "")).upper() == "CASE-016" for x in all_home_cases)
 
    st.markdown(f""" <div class="hero"> <div class="hero-kicker"><span class="pulse-dot"></span> Pediatric metabolic-health research platform</div> <h1>👶🏻 KID-METABO</h1> <h2>Small steps. Stronger futures.</h2> <p style="font-size:1.08rem;max-width:780px;line-height:1.6;"> A connected digital framework bringing together a child's lifestyle, growth measurements, clinical context and family-centred support. </p> <div class="hero-panel"><b>Welcome to your research workspace.</b><br> <span style="font-size:.9rem;opacity:.92;">A practical workspace for structured pediatric growth and lifestyle review.</span> </div> </div> """, unsafe_allow_html=True)
 
    st.write("")
-   st.subheader("Your workspace at a glance")
-   k1, k2, k3, k4 = st.columns(4)
+   st.subheader("Your case portfolio")
+   k1, k2, k3 = st.columns(3)
    k1.metric("Saved case profiles", saved_count)
-   k2.metric("Next case ID", next_id)
-   k3.metric("Active case", st.session_state.active_case)
-   k4.metric("Questionnaire completed", f"{completion_pct}%")
+   k2.metric("Complete demonstration case", "CASE-016" if demo_case_present else "Not loaded")
+   k3.metric("Next case ID", next_id)
 
-   st.progress(completion_pct / 100 if total else 0)
-   st.caption(f"Active case questionnaire: {completed} of {total} items completed")
+   st.markdown("#### What is included")
+   p1, p2, p3 = st.columns(3)
+   p1.metric("Synthetic development profiles", synthetic_count)
+   p2.metric("Mentor-provided case profiles", mentor_count)
+   p3.metric("Full questionnaire demonstration", "90 items" if demo_case_present else "Not loaded")
+   st.info("""**Case library guide** CASE-001–010: synthetic development scenarios. CASE-011–015: mentor-provided pediatric case profiles based on the supplied case portfolio. CASE-016: prepared demonstration record with all 90 questionnaire responses. The five mentor-provided profiles contain the information supplied for each case; they are not represented as having 90 completed answers. Review source records, permissions and research approvals before using case data in research or public demonstrations.""")
+
+   st.markdown("### 🎬 Your presentation-ready case")
+   st.markdown("**CASE-016 · Beyond the BMI number** \nA complete 90-item case that lets you demonstrate how growth measurements, family history, daily routines, psychosocial context and clinician review fit together.")
+   if st.button("▶ Start the CASE-016 guided demonstration", type="primary", use_container_width=True, key="home_start_case016_demo"):
+       if get_case("CASE-016"):
+           set_active_case("CASE-016")
+           st.session_state["nav_redirect"] = "🎬 CASE-016 Guided Demo"
+           st.rerun()
+       else:
+           st.error("CASE-016 is not available in the case library. Restore the supplied case portfolio first.")
 
    st.subheader("Continue with KID-METABO")
    quick = st.columns(3)
@@ -1518,6 +1531,93 @@ if page == "🏡 Home":
 # ============================================================
 
  
+
+elif page == "🎬 CASE-016 Guided Demo":
+   # A presentation-friendly walkthrough using the saved CASE-016 record.
+   demo = get_case("CASE-016")
+   if not demo:
+       st.error("CASE-016 is not available. Restore the supplied case portfolio before starting the demonstration.")
+   else:
+       set_active_case("CASE-016")
+       reg = demo.get("registration", {})
+       meas = demo.get("measurements", {})
+       ctx = demo.get("clinical_context", {})
+       q = demo.get("questionnaire", {})
+       def demo_answer(qid):
+           item = q.get(qid, {})
+           return item.get("answer", "Not recorded") if isinstance(item, dict) else str(item)
+
+       st.markdown("# 🎬 CASE-016 | Beyond the BMI number")
+       st.caption("Guided presentation mode · use the stages in order · source-derived case information")
+       st.markdown('<div class="banner"><b>Opening question for the judges</b><br>“Can a child have a BMI-for-age within the reference range and still need a closer look at their metabolic-health context?”</div>', unsafe_allow_html=True)
+       st.write("")
+       a,b,c = st.columns(3)
+       a.metric("Age", f"{reg.get('Age (years)', '—')} y {reg.get('Age (additional months)', '—')} m")
+       b.metric("BMI", f"{meas.get('BMI (kg/m²)', '—')} kg/m²")
+       c.metric("Source-reported BMI-for-age", f"{meas.get('WHO BMI-for-age z-score', '—')} SD")
+       st.info("**Presenter line:** “This is why KID-METABO does not stop at BMI. It connects measurements with the child's family, lifestyle and clinical context, while leaving decisions to the clinician.”")
+
+       t1,t2,t3,t4,t5 = st.tabs(["1 · The clinical puzzle", "2 · Look beyond BMI", "3 · The daily-life pattern", "4 · Clinician safety review", "5 · METABO-RESET plan"])
+       with t1:
+           st.subheader("Start with the apparent reassurance")
+           st.write("The source portfolio describes an 11-year-4-month-old boy. His recorded BMI is 18.4 kg/m² and the portfolio reports a WHO BMI-for-age z-score of +0.4 SD, within the reference range.")
+           st.markdown("**Then reveal the question:** does a reference-range BMI explain every other finding in this case?")
+           st.write("**Presenter line:** “If we looked only at BMI, we might miss the reason this family and clinician wanted a more complete review.”")
+           st.caption("The z-score is transcribed from the supplied case portfolio; it was not recalculated by this app for this record.")
+       with t2:
+           st.subheader("Measurements and reported clinical context")
+           x1,x2,x3 = st.columns(3)
+           x1.metric("Height", f"{meas.get('Height (cm)', '—')} cm")
+           x2.metric("Weight", f"{meas.get('Weight (kg)', '—')} kg")
+           x3.metric("Waist-to-height ratio", str(meas.get('Waist-to-height ratio', '—')))
+           st.markdown("**Source-reported findings**")
+           st.write(ctx.get("Reported anthropometric / clinical findings", "Not supplied."))
+           st.write(ctx.get("Reported laboratory findings", "Not supplied."))
+           st.warning("These measurements and laboratory values require clinician interpretation using appropriate pediatric methods and references. KID-METABO does not diagnose insulin resistance or metabolic syndrome.")
+           st.write("**Presenter line:** “The framework makes the additional context visible for review; it does not convert these findings into an automated diagnosis.”")
+       with t3:
+           st.subheader("The pattern emerges from the questionnaire")
+           left,right = st.columns(2)
+           with left:
+               st.markdown("**Food and activity**")
+               st.write(f"Sweetened drinks: {demo_answer('D5')}")
+               st.write(f"Fruit: {demo_answer('D3')}")
+               st.write(f"Vegetables: {demo_answer('D4')}")
+               st.write(f"Activity: {demo_answer('E1')}")
+               st.write(f"Activity barriers: {demo_answer('E8')}")
+           with right:
+               st.markdown("**Sleep, screens and wellbeing**")
+               st.write(f"Recreational screen time (school day): {demo_answer('F1')}")
+               st.write(f"Sleep duration: {demo_answer('G3')}")
+               st.write(f"Activity comfort / peer context: {demo_answer('H1')}")
+               st.write(f"Family's first proposed change: {demo_answer('I6')}")
+           st.write("**Presenter line:** “The questionnaire helps explain what may be shaping the child's routines: time pressure, screen habits, sleep, food environment and confidence with activity—not simply a lack of motivation.”")
+       with t4:
+           st.subheader("Beyond-BMI Safety Net · clinician review")
+           st.markdown("**1. Anthropometric signal**")
+           st.write(f"BMI-for-age: {meas.get('WHO BMI-for-age category', 'Source category not recorded')}. Growth change: {demo_answer('C4')}")
+           st.markdown("**2. Lifestyle and family context**")
+           st.write(f"Family history: type 2 diabetes — {demo_answer('B4')}; hypertension — {demo_answer('B5')}; lipid disorder — {demo_answer('B6')}; premature cardiovascular disease — {demo_answer('B7')}")
+           st.markdown("**3. Clinical safety and wellbeing**")
+           st.write(f"Reported health context: {demo_answer('C10')}")
+           st.write(f"Psychosocial context: {demo_answer('H2')}")
+           st.error("Clinical override remains essential. A clinician must verify the history, measurements and laboratory results, assess symptoms and decide whether further evaluation or referral is needed.")
+           st.write("**Presenter line:** “The safety net is a structured checklist for clinician attention—not a score, diagnosis or automated disposition.”")
+       with t5:
+           st.subheader("Turn assessment into one achievable family goal")
+           st.markdown("**Family priority from the source record**")
+           st.write(ctx.get("Family priority", "Not supplied."))
+           st.markdown("**First small change reported by the family**")
+           st.write(demo_answer('I6'))
+           st.markdown("**Follow-up preference**")
+           st.write(ctx.get("Source-reported follow-up preference", "Not supplied."))
+           st.markdown("**Presenter line:** “KID-METABO closes the loop: it helps translate review into a small family-selected behaviour goal and a follow-up conversation through METABO-RESET.”")
+           st.success("Demonstration takeaway: KID-METABO links structured lifestyle assessment, pediatric growth interpretation, clinical context, clinician review and family-centred next steps.")
+       st.divider()
+       st.caption("CASE-016 is a de-identified case record supplied in the project portfolio. Confirm provenance, permissions, ethics approval and consent/assent status before research use. Source-reported values are not independent app validation.")
+       if st.button("Open the full 90-item questionnaire for CASE-016", key="demo_open_questionnaire", use_container_width=True):
+           st.session_state["nav_redirect"] = "📝 Questionnaire"
+           st.rerun()
 
 elif page == "🧭 Working Algorithm":
 
@@ -3390,5 +3490,3 @@ st.caption(
    "KID-METABO • Pediatric metabolic-health research prototype"
 
    " • Case: " + st.session_state.active_case
-
-)
